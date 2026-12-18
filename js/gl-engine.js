@@ -357,8 +357,8 @@ export class CarXmasEngine {
 
   // ==================== 电影级多级流光拖尾礼花系统 ====================
 
-  _pushStreamer(x, y, z, vx, vy, vz, col, life, drag = 1.85, gravity = 1.65, strobeEnd = true) {
-    if (this.streamers.length >= 1500) this.streamers.shift();
+  _pushStreamer(x, y, z, vx, vy, vz, col, life, drag = 1.85, gravity = 1.65, strobeEnd = true, behavior = 'normal') {
+    if (this.streamers.length >= 1650) this.streamers.shift();
     const trail = [];
     for (let k = 0; k < 8; k++) trail.push(x, y, z);
     this.streamers.push({
@@ -369,6 +369,8 @@ export class CarXmasEngine {
       drag,
       gravity,
       strobeEnd,
+      behavior,
+      seed: Math.random() * Math.PI * 2,
       trail,
       trailAcc: 0,
     });
@@ -379,14 +381,14 @@ export class CarXmasEngine {
     this.fxPoints.push(pt);
   }
 
-  /**
-   * 发射一枚带摇曳金尾的升空礼花弹，抵达顶点后轰然绽放不同花型！
-   * shellType: 'willow' (金柳垂丝) | 'saturn' (双层牡丹星环) | 'heart' (立体玫瑰心)
-   */
-  launchMortar(targetX, targetY, targetZ = 0.15, shellType = 'willow', scale = 1.0) {
-    const startX = targetX + (Math.random() - 0.5) * 0.55;
+  getCurrentShapeId() {
+    return SHAPES[this.shapeIdxB]?.id || 'ribbon';
+  }
+
+  launchMortar(targetX, targetY, targetZ = 0.15, shellType = 'goldCascade', scale = 1.0, customStartX = null) {
+    const startX = customStartX !== null ? customStartX : (targetX + (Math.random() - 0.5) * 0.45);
     const startY = -1.92;
-    const flightDur = 0.52 + Math.random() * 0.14;
+    const flightDur = 0.50 + Math.random() * 0.14;
     const trail = [];
     for (let k = 0; k < 8; k++) trail.push(startX, startY, targetZ);
 
@@ -397,6 +399,7 @@ export class CarXmasEngine {
       age: 0,
       dur: flightDur,
       wobblePhase: Math.random() * Math.PI * 2,
+      spiralMode: shellType === 'snowflake' || shellType === 'fireflyBerry',
       shellType,
       scale,
       trail,
@@ -404,123 +407,229 @@ export class CarXmasEngine {
     this.callbacks.onSfx?.('launch');
   }
 
-  /**
-   * 空中爆裂核心：HDR 过曝闪白核 + 冲击波星环 + 120 束长拖尾弯曲流光丝 + 二次频闪银星！
-   */
-  detonateShell(wx, wy, wz = 0.15, shellType = 'willow', scale = 1.0) {
+  detonateShell(wx, wy, wz = 0.15, shellType = 'goldCascade', scale = 1.0) {
     this.callbacks.onSfx?.('firework');
     const pal = this.targetTheme.palette;
-    const gold = [3.9, 2.95, 1.35];
-    const starC = this.targetTheme.starColor;
+    const gold = [4.1, 3.05, 1.35];
+    const TAU = Math.PI * 2;
 
-    // 1) 爆炸瞬间中心 HDR 炽白闪光球 (Flash Core)
     this._pushPoint({
       kind: 'flash',
       x: wx, y: wy, z: wz,
       vx: 0, vy: 0, vz: 0,
-      size: 22.0 * scale,
-      r: 5.5, g: 5.0, b: 4.2,
+      size: 23.0 * scale,
+      r: 5.2, g: 4.8, b: 4.4,
       age: 0,
       life: 0.24,
     });
 
-    if (shellType === 'heart') {
-      // 立体玫瑰金爱心礼花弹
-      const count = 110;
-      for (let i = 0; i < count; i++) {
-        const t = (i / count) * Math.PI * 2;
-        const hx = 16 * Math.pow(Math.sin(t), 3) / 16.0;
-        const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16.0;
-        const spd = (2.25 + (Math.random() - 0.5) * 0.22) * scale;
-        const col = i % 3 === 0 ? [4.2, 2.2, 2.9] : [3.8, 1.3, 2.1];
+    // 04 专属 A：空中立体丝绸蝴蝶结礼花 (skyBow)
+    if (shellType === 'skyBow') {
+      const pink = [4.2, 1.35, 2.35];
+      const champagne = [4.4, 3.55, 2.25];
+      for (let i = 0; i < 96; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const tLoop = ((i >> 1) / 48) * TAU;
+        const reach = Math.sin(tLoop * 0.5);
+        const lobeY = Math.sin(tLoop) * 0.48;
+        const tilt = 0.2 * side;
+        const lx = side * (0.1 + reach * 1.05);
+        const ly = lobeY + reach * 0.15;
+        const vx = (lx * Math.cos(tilt) - ly * Math.sin(tilt)) * 2.55 * scale;
+        const vy = (lx * Math.sin(tilt) + ly * Math.cos(tilt)) * 2.55 * scale + 0.35;
         this._pushStreamer(
-          wx, wy, wz,
-          hx * spd, hy * spd + 0.35, (Math.random() - 0.5) * 0.55,
-          col,
-          1.65 + Math.random() * 0.45,
-          2.05,
-          1.15,
-          true
+          wx, wy, wz, vx, vy, (Math.random() - 0.5) * 0.35,
+          i % 4 === 0 ? champagne : pink,
+          1.75 + Math.random() * 0.35, 2.15, 0.72, true, 'petal'
+        );
+      }
+      for (let i = 0; i < 44; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const s = (i >> 1) / 22;
+        const vx = side * (0.45 + s * 1.65) * scale;
+        const vy = (-0.35 - s * 2.35) * scale;
+        this._pushStreamer(
+          wx, wy, wz, vx, vy, (Math.random() - 0.5) * 0.25,
+          champagne, 1.95, 1.95, 0.85, true, 'petal'
         );
       }
       return;
     }
 
-    if (shellType === 'saturn') {
-      // 内层高饱和双色牡丹球 + 外圈倾斜土星金环
-      const innerCount = 85;
-      for (let i = 0; i < innerCount; i++) {
-        const theta = Math.random() * Math.PI * 2;
+    // 04 专属 B：双层同心粉金套心礼花 + 漫天樱花雨 (doubleHeart)
+    if (shellType === 'doubleHeart' || shellType === 'heart') {
+      for (const layer of [
+        { count: 78, mult: 1.05, col: [4.3, 1.25, 2.25] },
+        { count: 52, mult: 0.58, col: [4.5, 3.45, 2.05] },
+      ]) {
+        for (let i = 0; i < layer.count; i++) {
+          const t = (i / layer.count) * TAU;
+          const hx = 16 * Math.pow(Math.sin(t), 3) / 16.0;
+          const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16.0;
+          const spd = 2.45 * scale * layer.mult;
+          this._pushStreamer(
+            wx, wy, wz,
+            hx * spd, hy * spd + 0.32, (Math.random() - 0.5) * 0.35,
+            layer.col,
+            1.85 + Math.random() * 0.45, 2.1, 0.68, true, 'petal'
+          );
+        }
+      }
+      return;
+    }
+
+    // 02 专属 A：巨型六角冰晶雪花绽放礼花 (snowflake)
+    if (shellType === 'snowflake') {
+      const iceWhite = [3.9, 4.3, 4.6];
+      const emerald = [0.65, 3.6, 1.95];
+      const arms = 6;
+      for (let k = 0; k < arms; k++) {
+        const baseA = (k / arms) * TAU;
+        for (let step = 1; step <= 14; step++) {
+          const frac = step / 14;
+          const spd = frac * 3.15 * scale;
+          this._pushStreamer(
+            wx, wy, wz,
+            Math.cos(baseA) * spd, Math.sin(baseA) * spd + 0.18, (Math.random() - 0.5) * 0.2,
+            step > 10 ? iceWhite : emerald,
+            1.65 + frac * 0.4, 2.25, 0.45, true
+          );
+          if (step === 6 || step === 10) {
+            for (const sign of [-1, 1]) {
+              const branchA = baseA + sign * (Math.PI / 3);
+              for (let b = 1; b <= 4; b++) {
+                const bSpd = (b / 4) * 0.95 * scale;
+                const vx = Math.cos(baseA) * spd + Math.cos(branchA) * bSpd;
+                const vy = Math.sin(baseA) * spd + Math.sin(branchA) * bSpd + 0.18;
+                this._pushStreamer(
+                  wx, wy, wz, vx, vy, (Math.random() - 0.5) * 0.18,
+                  iceWhite, 1.65, 2.25, 0.45, true
+                );
+              }
+            }
+          }
+        }
+      }
+      return;
+    }
+
+    // 02 专属 B：童话森林流萤浆果弹 (fireflyBerry)
+    if (shellType === 'fireflyBerry') {
+      const palette3 = [[4.2, 3.1, 1.1], [0.55, 3.4, 1.55], [4.4, 1.15, 0.85]];
+      for (let i = 0; i < 115; i++) {
+        const theta = Math.random() * TAU;
         const phi = Math.acos(2 * Math.random() - 1);
-        const spd = (1.75 + Math.random() * 1.15) * scale;
-        const c = pal[i % 2 === 0 ? 0 : 3];
+        const spd = (1.35 + Math.random() * 1.65) * scale;
+        this._pushStreamer(
+          wx, wy, wz,
+          Math.sin(phi) * Math.cos(theta) * spd,
+          Math.cos(phi) * spd + 0.25,
+          Math.sin(phi) * Math.sin(theta) * spd,
+          palette3[i % 3],
+          2.15 + Math.random() * 0.65, 2.4, 0.22, true, 'firefly'
+        );
+      }
+      return;
+    }
+
+    // 03 专属 A：艾莎八芒钻石冰晶星芒礼花 (elsaDiamond)
+    if (shellType === 'elsaDiamond') {
+      const tiffany = [0.85, 3.65, 4.85];
+      const auroraViolet = [3.15, 1.45, 4.65];
+      const diamondWhite = [4.2, 4.5, 5.0];
+      const spikes = 8;
+      for (let k = 0; k < spikes; k++) {
+        const a = (k / spikes) * TAU;
+        const maxSpd = (k % 2 === 0 ? 3.55 : 2.35) * scale;
+        for (let s = 1; s <= 12; s++) {
+          const u = s / 12;
+          const ang = a + (Math.random() - 0.5) * (1.0 - u) * 0.08;
+          const c = u > 0.75 ? diamondWhite : (k % 2 === 0 ? tiffany : auroraViolet);
+          this._pushStreamer(
+            wx, wy, wz,
+            Math.cos(ang) * maxSpd * u,
+            Math.sin(ang) * maxSpd * u + 0.2,
+            (Math.random() - 0.5) * 0.35,
+            c,
+            1.65 + u * 0.45, 2.05, 0.55, true
+          );
+        }
+      }
+      return;
+    }
+
+    // 03 专属 B / 01 星环：双层极光星环 (auroraCrown / saturn)
+    if (shellType === 'auroraCrown' || shellType === 'saturn') {
+      const cA = pal[0];
+      const cB = pal[3];
+      for (let i = 0; i < 82; i++) {
+        const theta = Math.random() * TAU;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const spd = (1.65 + Math.random() * 1.1) * scale;
+        const c = i % 2 === 0 ? cA : cB;
         this._pushStreamer(
           wx, wy, wz,
           Math.sin(phi) * Math.cos(theta) * spd,
           Math.cos(phi) * spd + 0.3,
           Math.sin(phi) * Math.sin(theta) * spd,
           [c[0] * 1.45, c[1] * 1.45, c[2] * 1.45],
-          1.55 + Math.random() * 0.5,
-          1.95,
-          1.45,
-          true
+          1.6 + Math.random() * 0.45, 1.95, 1.25, true
         );
       }
-      // 外层金色行星光环
-      const ringCount = 64;
-      const tilt = 0.45;
-      for (let i = 0; i < ringCount; i++) {
-        const a = (i / ringCount) * Math.PI * 2;
-        const rSpd = 3.35 * scale;
-        const rx = Math.cos(a) * rSpd;
-        const rz = Math.sin(a) * rSpd;
-        this._pushStreamer(
-          wx, wy, wz,
-          rx, rz * Math.sin(tilt) + 0.25, rz * Math.cos(tilt),
-          gold,
-          1.85,
-          2.1,
-          0.95,
-          true
-        );
+      const rings = shellType === 'auroraCrown' ? [0.46, -0.46] : [0.42];
+      for (const tilt of rings) {
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * TAU;
+          const rSpd = 3.25 * scale;
+          const rx = Math.cos(a) * rSpd, rz = Math.sin(a) * rSpd;
+          const rc = shellType === 'auroraCrown' ? (tilt > 0 ? [1.2, 3.8, 4.8] : [3.4, 1.7, 4.6]) : gold;
+          this._pushStreamer(
+            wx, wy, wz,
+            rx, rz * Math.sin(tilt) + 0.22, rz * Math.cos(tilt),
+            rc, 1.85, 2.1, 0.82, true
+          );
+        }
       }
       return;
     }
 
-    // 默认王牌花型：迪士尼级「金柳锦冠垂丝礼花 (Golden Brocade Willow)」
-    const count = 128;
+    // 01 专属：黑金高奢「皇家超长流瀑金柳锦冠 (goldCascade)」
+    const count = 136;
     for (let i = 0; i < count; i++) {
-      // 斐波那契球面均匀分布，告别杂乱空洞！
       const yDir = 1 - (i / (count - 1)) * 2;
       const radiusAtY = Math.sqrt(Math.max(0, 1 - yDir * yDir));
       const theta = i * 2.39996323;
-      const jitter = 0.86 + Math.random() * 0.28;
-      const spd = 2.95 * scale * jitter;
-      const isAccent = i % 5 === 0;
-      const c = isAccent ? starC : gold;
+      const spd = 2.95 * scale * (0.86 + Math.random() * 0.28);
+      const c = i % 6 === 0 ? [4.6, 4.4, 3.9] : gold;
 
       this._pushStreamer(
         wx, wy, wz,
         Math.cos(theta) * radiusAtY * spd,
-        yDir * spd + 0.55,
+        yDir * spd + 0.62,
         Math.sin(theta) * radiusAtY * spd,
-        [c[0] * 1.25, c[1] * 1.15, c[2] * 1.05],
-        1.95 + Math.random() * 0.65,
-        1.72,  // 空气阻力让爆开迅速悬停并转为柔美垂柳下落！
-        1.85,  // 垂柳重力弧线
+        c,
+        2.35 + Math.random() * 0.65,
+        1.62,
+        2.05,
         true
       );
     }
   }
 
-  // 兼容同步接口（触屏指尖直接升空或原地炸开一朵精致礼花）
   spawnBurst(wx, wy, wz = 0.2) {
-    const types = ['willow', 'saturn', 'heart'];
-    const pick = types[Math.floor(Math.random() * types.length)];
+    const shapeId = this.getCurrentShapeId();
+    const poolByShape = {
+      ribbon:  ['goldCascade', 'goldCascade', 'saturn'],
+      forest:  ['snowflake', 'fireflyBerry'],
+      aurora:  ['elsaDiamond', 'auroraCrown'],
+      pinkBow: ['skyBow', 'doubleHeart'],
+    };
+    const pool = poolByShape[shapeId] || poolByShape.ribbon;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
     if (wy > -0.6) {
-      this.launchMortar(wx, wy, wz, pick, 0.82);
+      this.launchMortar(wx, wy, wz, pick, 0.86);
     } else {
-      this.detonateShell(wx, wy, wz, pick, 0.78);
+      this.detonateShell(wx, wy, wz, pick, 0.82);
     }
   }
 
@@ -587,54 +696,70 @@ export class CarXmasEngine {
   }
 
   /**
-   * 交响级多发齐射礼花大秀（告别廉价单发散点！）
+   * 四大树种各自专属的定制礼花盛典编排
    */
-  triggerFireworkShow(blessingText = '星河常明', startAtWall = Date.now()) {
+  triggerFireworkShow(blessingText = '平安喜乐', startAtWall = Date.now()) {
     const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
     const textCx = isWide ? 4.95 : 0.0;
+    const shapeId = this.getCurrentShapeId();
 
-    if (isWide) {
-      this.showQueue = [
-        // 第一波：主驾与副驾左右交错升空金柳垂丝礼花
-        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.65, 1.65, -0.2, 'willow', 0.95) },
-        { at: startAtWall + 280,  fn: () => this.launchMortar(6.65, 1.72, -0.1, 'saturn', 0.95) },
-        { at: startAtWall + 550,  fn: () => this.launchMortar(1.48, 1.85, -0.2, 'heart', 0.92) },
-        // 第二波：主火箭直冲副驾夜空正中央，轰然炸出双层描边流金星愿大字！
-        {
-          at: startAtWall + 1150,
-          fn: () => {
-            this.callbacks.onSfx?.('launch');
-            this.launchMortar(textCx, 1.22, 0.1, 'willow', 1.12);
-          },
-        },
-        {
-          at: startAtWall + 1720,
-          fn: () => {
-            this.callbacks.onSfx?.('firework');
-            this.spawnTextFirework(blessingText, textCx, 1.18, 1.38);
-          },
-        },
-        // 第三波：主副驾双屏齐射锦冠谢幕礼炮
-        { at: startAtWall + 2650, fn: () => this.launchMortar(-1.25, 2.05, -0.25, 'saturn', 1.02) },
-        { at: startAtWall + 2850, fn: () => this.launchMortar(3.35, 2.08, -0.2, 'willow', 1.0) },
-        { at: startAtWall + 3050, fn: () => this.launchMortar(6.85, 2.02, -0.2, 'heart', 0.98) },
-      ];
-    } else {
-      this.showQueue = [
-        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.75, 1.55, -0.2, 'willow', 0.92) },
-        { at: startAtWall + 320,  fn: () => this.launchMortar(1.75, 1.62, -0.2, 'saturn', 0.92) },
-        { at: startAtWall + 950,  fn: () => this.launchMortar(0.0, 1.25, 0.1, 'willow', 1.08) },
-        {
-          at: startAtWall + 1520,
-          fn: () => {
-            this.callbacks.onSfx?.('firework');
-            this.spawnTextFirework(blessingText, 0.0, 1.22, 1.22);
-          },
-        },
-        { at: startAtWall + 2450, fn: () => this.launchMortar(-1.35, 2.05, -0.2, 'heart', 0.95) },
-        { at: startAtWall + 2680, fn: () => this.launchMortar(1.35, 2.05, -0.2, 'willow', 0.98) },
-      ];
+    if (shapeId === 'aurora') {
+      // [03 冰雪极光] 迪士尼城堡孔雀开屏 5 发扇形齐射 (\ \ | / /) + 艾莎八芒钻石冰晶星！
+      const baseOrigin = 0.0;
+      const fanTargets = isWide
+        ? [[-2.1, 1.55], [-0.9, 2.05], [0.0, 2.35], [3.5, 1.95], [6.6, 1.75]]
+        : [[-2.2, 1.45], [-1.1, 1.95], [0.0, 2.25], [1.1, 1.95], [2.2, 1.45]];
+      this.showQueue = fanTargets.map(([tx, ty], idx) => ({
+        at: startAtWall + idx * 90,
+        fn: () => this.launchMortar(tx, ty, -0.2, idx % 2 === 0 ? 'elsaDiamond' : 'auroraCrown', 0.92, baseOrigin),
+      }));
+      this.showQueue.push(
+        { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'elsaDiamond', 1.05) },
+        { at: startAtWall + 1700, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
+        { at: startAtWall + 2550, fn: () => this.launchMortar(isWide ? -1.4 : -1.5, 1.95, -0.2, 'auroraCrown', 1.0, baseOrigin) },
+        { at: startAtWall + 2650, fn: () => this.launchMortar(isWide ? 6.5 : 1.5, 1.95, -0.2, 'elsaDiamond', 1.0, isWide ? 4.95 : baseOrigin) }
+      );
+      return;
     }
+
+    if (shapeId === 'pinkBow') {
+      // [04 绯粉蝴蝶] 空中巨型立体蝴蝶结礼花 + 双层同心粉金套心 + 漫天樱花雨！
+      this.showQueue = [
+        { at: startAtWall + 40,   fn: () => this.launchMortar(isWide ? -1.65 : -1.65, 1.72, -0.15, 'skyBow', 0.96) },
+        { at: startAtWall + 320,  fn: () => this.launchMortar(isWide ? 6.55 : 1.65, 1.75, -0.15, 'doubleHeart', 0.98) },
+        { at: startAtWall + 620,  fn: () => this.launchMortar(isWide ? 1.45 : 0.0, 2.08, -0.2, 'doubleHeart', 0.92) },
+        { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'skyBow', 1.05) },
+        { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
+        { at: startAtWall + 2600, fn: () => this.launchMortar(isWide ? -1.35 : -1.4, 2.0, -0.2, 'doubleHeart', 1.0) },
+        { at: startAtWall + 2820, fn: () => this.launchMortar(isWide ? 3.55 : 1.4, 2.05, -0.2, 'skyBow', 1.0) },
+      ];
+      return;
+    }
+
+    if (shapeId === 'forest') {
+      // [02 童话雪林] 螺旋萤火升空 + 巨型六角冰晶雪花绽放 + 森林流萤浆果弹！
+      this.showQueue = [
+        { at: startAtWall + 40,   fn: () => this.launchMortar(isWide ? -1.7 : -1.7, 1.72, -0.15, 'snowflake', 0.98) },
+        { at: startAtWall + 340,  fn: () => this.launchMortar(isWide ? 6.5 : 1.7, 1.75, -0.15, 'fireflyBerry', 1.0) },
+        { at: startAtWall + 650,  fn: () => this.launchMortar(isWide ? 1.5 : 0.0, 2.12, -0.2, 'snowflake', 0.95) },
+        { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'fireflyBerry', 1.05) },
+        { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
+        { at: startAtWall + 2600, fn: () => this.launchMortar(isWide ? -1.3 : -1.45, 2.0, -0.2, 'fireflyBerry', 1.0) },
+        { at: startAtWall + 2820, fn: () => this.launchMortar(isWide ? 6.7 : 1.45, 2.0, -0.2, 'snowflake', 1.02) },
+      ];
+      return;
+    }
+
+    // [01 流金星缎] 皇家黑金超长流瀑锦冠垂柳 + 星环金冕齐射！
+    this.showQueue = [
+      { at: startAtWall + 40,   fn: () => this.launchMortar(isWide ? -1.65 : -1.75, 1.72, -0.2, 'goldCascade', 1.0) },
+      { at: startAtWall + 300,  fn: () => this.launchMortar(isWide ? 6.65 : 1.75, 1.75, -0.2, 'goldCascade', 1.0) },
+      { at: startAtWall + 580,  fn: () => this.launchMortar(isWide ? 1.48 : 0.0, 2.05, -0.2, 'saturn', 0.95) },
+      { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'goldCascade', 1.12) },
+      { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
+      { at: startAtWall + 2650, fn: () => this.launchMortar(isWide ? -1.25 : -1.35, 2.1, -0.25, 'goldCascade', 1.06) },
+      { at: startAtWall + 2880, fn: () => this.launchMortar(isWide ? 6.8 : 1.35, 2.1, -0.25, 'goldCascade', 1.06) },
+    ];
   }
 
   screenToWorld(clientX, clientY) {
@@ -788,8 +913,10 @@ export class CarXmasEngine {
       const rk = this.rockets[i];
       rk.age += dt;
       const u = Math.min(1.0, rk.age / rk.dur);
-      const ease = 1.0 - Math.pow(1.0 - u, 2.1); // 升空减速至最高点悬停爆裂
-      const wobble = Math.sin(u * 18.0 + rk.wobblePhase) * 0.06 * (1.0 - u);
+      const ease = 1.0 - Math.pow(1.0 - u, 2.1);
+      const amp = rk.spiralMode ? 0.22 : 0.06;
+      const freq = rk.spiralMode ? 28.0 : 18.0;
+      const wobble = Math.sin(u * freq + rk.wobblePhase) * amp * (1.0 - u * 0.65);
 
       rk.x = rk.sx + (rk.tx - rk.sx) * ease + wobble;
       rk.y = rk.sy + (rk.ty - rk.sy) * ease;
@@ -836,6 +963,13 @@ export class CarXmasEngine {
       s.vx *= damp;
       s.vz *= damp;
       s.vy = s.vy * damp - s.gravity * dt;
+
+      if (s.behavior === 'firefly' && s.age > 0.35) {
+        s.vx += Math.sin(s.age * 9.5 + s.seed) * 2.4 * dt;
+        s.vy += Math.cos(s.age * 8.2 + s.seed * 1.3) * 1.9 * dt;
+      } else if (s.behavior === 'petal' && s.age > 0.32) {
+        s.vx += Math.sin(s.age * 5.2 + s.seed) * 1.45 * dt;
+      }
 
       s.x += s.vx * dt;
       s.y += s.vy * dt;

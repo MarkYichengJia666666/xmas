@@ -129,10 +129,19 @@ function main() {
     shapeGroup.appendChild(tile);
   });
 
+  const FIREWORK_LABELS = {
+    ribbon:  '皇家金瀑 · 星环金冕',
+    forest:  '六角雪花 · 森林流萤',
+    aurora:  '城堡扇射 · 艾莎钻星',
+    pinkBow: '空中蝴蝶结 · 双心花雨',
+  };
+
   function refreshShapeTiles() {
     shapeGroup.querySelectorAll('.sculpture-tile').forEach((b) => {
       b.classList.toggle('active', b.dataset.shape === cfg.shape);
     });
+    const fwSub = document.querySelector('#btn-fireworks .act-sub');
+    if (fwSub) fwSub.textContent = FIREWORK_LABELS[cfg.shape] || '专属定制高空礼花';
   }
 
   // 构建五道金属光谱长条带（替代圆点）
