@@ -63,17 +63,30 @@
       <div id="theme-group" class="spectrum-bars" role="group"></div>
     </section>
 
-    <!-- 模块 3：礼花盛典与空间解构 -->
+    <!-- 模块 3：互动烟花与星河变形（大幅强化视觉引导与直白文案） -->
     <section class="bento-section">
-      <div class="section-label">03 / 礼花与空间形态</div>
+      <div class="section-label">03 / 专属烟花与星河变形</div>
+
+      <!-- 醒目呼吸流光主按钮：压轴文字烟花大秀 -->
+      <button id="btn-fireworks" class="bento-hero-firework" type="button">
+        <div class="hero-fw-top">
+          <span class="hero-fw-title">🎆 绽放专属文字烟花秀</span>
+          <span class="hero-fw-cta">点击齐射 →</span>
+        </div>
+        <div id="fw-exclusive-badge" class="hero-fw-badge">
+          当前装载：皇家金瀑垂柳 +「平安喜乐」空中大字
+        </div>
+      </button>
+
+      <!-- 双状态直白互动键：单发试放 + 散成星河/聚回圣诞树 -->
       <div class="action-bento-row">
-        <button id="btn-fireworks" class="bento-action primary-action" type="button">
-          <span class="act-title">礼花盛典</span>
-          <span class="act-sub">多发金柳 · 星愿大字</span>
+        <button id="btn-single-shell" class="bento-action" type="button">
+          <span class="act-title">✨ 试放单发礼花</span>
+          <span id="single-fw-sub" class="act-sub">体验当前树种花型</span>
         </button>
         <button id="btn-scatter" class="bento-action" type="button">
-          <span id="scatter-title" class="act-title">星云解构</span>
-          <span class="act-sub">深空旋臂漫游</span>
+          <span id="scatter-title" class="act-title">🌌 散成漫天星河</span>
+          <span id="scatter-sub" class="act-sub">点击将树化作银河</span>
         </button>
       </div>
     </section>
@@ -122,6 +135,12 @@
       <span class="arrow">→</span>
     </button>
   </aside>
+
+  <!-- 画布底部中央交互引导提示（纯净模式下自动隐藏） -->
+  <div id="canvas-touch-guide" class="canvas-touch-guide">
+    <span class="guide-dot"></span>
+    <span id="touch-guide-text">轻点夜空任意处：指尖升空「皇家金瀑」专属礼花 · 左右拖拽可旋转视角</span>
+  </div>
 
   <!-- 纯净画幅恢复角标 -->
   <button id="btn-wake-ui" class="wake-corner hidden" type="button">恢复 HUD 界面</button>

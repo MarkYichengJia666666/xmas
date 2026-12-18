@@ -75,7 +75,7 @@ function main() {
       engine.setTheme(cfg.theme);
     } else if (type === 'setScatter') {
       const scattered = engine.toggleScatter(payload.val);
-      $('scatter-title').textContent = scattered ? '凝结成景' : '星云解构';
+      syncScatterButtonUI(scattered);
     } else if (type === 'fireworkShow') {
       engine.triggerFireworkShow(payload.text || cfg.fireworkText, payload.at || Date.now());
     } else if (type === 'burst') {
@@ -129,19 +129,33 @@ function main() {
     shapeGroup.appendChild(tile);
   });
 
-  const FIREWORK_LABELS = {
-    ribbon:  '皇家金瀑 · 星环金冕',
-    forest:  '六角雪花 · 森林流萤',
-    aurora:  '城堡扇射 · 艾莎钻星',
-    pinkBow: '空中蝴蝶结 · 双心花雨',
+  const FIREWORK_META = {
+    ribbon:  { short: '皇家金瀑垂柳', full: '👑 皇家金瀑垂柳 + 星环金冕' },
+    forest:  { short: '六角冰晶雪花', full: '❄️ 六角冰晶雪花 + 森林流萤' },
+    aurora:  { short: '艾莎扇射钻星', full: '💎 城堡五发扇射 + 八芒钻星' },
+    pinkBow: { short: '空中蝴蝶结双心', full: '🎀 空中立体蝴蝶结 + 双心花雨' },
   };
+
+  function syncScatterButtonUI(scattered) {
+    $('btn-scatter').classList.toggle('active', scattered);
+    $('scatter-title').textContent = scattered ? '🎄 聚回圣诞树' : '🌌 散成漫天星河';
+    $('scatter-sub').textContent = scattered ? '点击重新凝结成树' : '点击将树化作银河';
+  }
 
   function refreshShapeTiles() {
     shapeGroup.querySelectorAll('.sculpture-tile').forEach((b) => {
       b.classList.toggle('active', b.dataset.shape === cfg.shape);
     });
-    const fwSub = document.querySelector('#btn-fireworks .act-sub');
-    if (fwSub) fwSub.textContent = FIREWORK_LABELS[cfg.shape] || '专属定制高空礼花';
+    const meta = FIREWORK_META[cfg.shape] || FIREWORK_META.ribbon;
+    const fwWord = (cfg.fireworkText || '平安喜乐').slice(0, 8);
+    const badgeEl = $('fw-exclusive-badge');
+    if (badgeEl) badgeEl.textContent = `专属花型：${meta.full} +「${fwWord}」`;
+    const singleSub = $('single-fw-sub');
+    if (singleSub) singleSub.textContent = `立放：${meta.short}`;
+    const guideText = $('touch-guide-text');
+    if (guideText) {
+      guideText.textContent = `👆 轻点夜空任意处：指尖发射「${meta.short}」礼花 · 左右拖拽可 360° 环视`;
+    }
   }
 
   // 构建五道金属光谱长条带（替代圆点）
@@ -185,6 +199,7 @@ function main() {
     $('codriver-to').textContent = cfg.codriverTo || 'CO-DRIVER · 副驾专属铭牌';
     $('codriver-note').textContent = cfg.codriverNote || '';
     $('xmas-countdown').textContent = getCountdownBadge();
+    refreshShapeTiles();
   }
 
   function applyViewMode(mode) {
@@ -234,8 +249,13 @@ function main() {
 
   $('btn-scatter').addEventListener('click', () => {
     const scattered = engine.toggleScatter();
-    $('scatter-title').textContent = scattered ? '凝结成景' : '星云解构';
+    syncScatterButtonUI(scattered);
     sync.broadcast('setScatter', { val: scattered ? 1.0 : 0.0 });
+    showToast(scattered ? '已散开为 360° 浩瀚星河，可拖拽漫游；再点即可聚回圣诞树' : '星河已重新凝结回圣诞树');
+  });
+
+  $('btn-single-shell')?.addEventListener('click', () => {
+    triggerLocalAndRemoteFirework(false);
   });
 
   function triggerLocalAndRemoteFirework(fullShow = true) {
