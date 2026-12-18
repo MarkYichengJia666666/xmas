@@ -50,6 +50,7 @@ function main() {
 
   const audio = new CockpitAudio(() => {
     triggerLocalAndRemoteFirework(false);
+    showToast('👏 感应到拍手声！已发射专属礼花', 1500);
   });
 
   const engine = new CarXmasEngine(canvas, {
@@ -137,9 +138,8 @@ function main() {
   };
 
   function syncScatterButtonUI(scattered) {
-    $('btn-scatter').classList.toggle('active', scattered);
-    $('scatter-title').textContent = scattered ? '🎄 聚回圣诞树' : '🌌 散成漫天星河';
-    $('scatter-sub').textContent = scattered ? '点击重新凝结成树' : '点击将树化作银河';
+    $('btn-form-tree')?.classList.toggle('active', !scattered);
+    $('btn-form-galaxy')?.classList.toggle('active', scattered);
   }
 
   function refreshShapeTiles() {
@@ -247,12 +247,16 @@ function main() {
     applyViewMode(initialRole);
   }
 
-  $('btn-scatter').addEventListener('click', () => {
-    const scattered = engine.toggleScatter();
-    syncScatterButtonUI(scattered);
-    sync.broadcast('setScatter', { val: scattered ? 1.0 : 0.0 });
-    showToast(scattered ? '已散开为 360° 浩瀚星河，可拖拽漫游；再点即可聚回圣诞树' : '星河已重新凝结回圣诞树');
-  });
+  function setScatterMode(wantGalaxy) {
+    const val = wantGalaxy ? 1.0 : 0.0;
+    engine.toggleScatter(val);
+    syncScatterButtonUI(wantGalaxy);
+    sync.broadcast('setScatter', { val });
+    showToast(wantGalaxy ? '🌌 已散成 360° 漫天星河（拖拽画面可漫游）' : '🎄 已重新聚回立体圣诞树');
+  }
+
+  $('btn-form-tree')?.addEventListener('click', () => setScatterMode(false));
+  $('btn-form-galaxy')?.addEventListener('click', () => setScatterMode(true));
 
   $('btn-single-shell')?.addEventListener('click', () => {
     triggerLocalAndRemoteFirework(false);
@@ -292,6 +296,11 @@ function main() {
   $('btn-clap').addEventListener('click', async () => {
     const res = await audio.toggleMicClap();
     $('btn-clap').classList.toggle('active', res.active);
+    $('clap-title').textContent = res.active ? '👏 正在听拍手' : '👏 拍手放烟花';
+    $('clap-sub').textContent = res.active ? '拍一下手即炸烟花' : '点击开启麦克风感应';
+    if (!res.active && $('clap-meter-bar')) {
+      $('clap-meter-bar').style.width = '0%';
+    }
     showToast(res.msg, 3200);
   });
 
@@ -432,18 +441,22 @@ function main() {
     else if (k === 'f') $('btn-fullscreen').click();
     else if (k === 'm') $('btn-music').click();
     else if (k === 'n') $('btn-next-song').click();
-    else if (k === 'x') $('btn-scatter').click();
+    else if (k === 'x') setScatterMode(engine.scatterTarget < 0.5);
     else if (k === ' ') { e.preventDefault(); engine.autoRotate = !engine.autoRotate; }
     else if (k === 'r') { engine.resetCamera(); engine.replayIntro(); }
   });
 
   window.addEventListener('resize', () => engine.resize());
 
+  const clapBarEl = $('clap-meter-bar');
   let lastTime = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
     const pulse = audio.update(dt);
+    if (audio.micActive && clapBarEl) {
+      clapBarEl.style.width = `${Math.min(100, Math.round(pulse * 100))}%`;
+    }
     engine.render(dt, pulse);
     requestAnimationFrame(frame);
   }

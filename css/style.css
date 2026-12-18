@@ -177,10 +177,13 @@ body {
 .bento-console {
   position: fixed;
   left: max(24px, env(safe-area-inset-left, 18px));
-  bottom: max(24px, env(safe-area-inset-bottom, 18px));
-  width: 284px;
+  bottom: max(20px, env(safe-area-inset-bottom, 16px));
+  width: 294px;
+  max-height: calc(100vh - 126px);
+  overflow-y: auto;
+  scrollbar-width: none;
   z-index: 20;
-  padding: 16px;
+  padding: 14px 15px;
   border-radius: 14px;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
@@ -189,8 +192,12 @@ body {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82);
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 11px;
   transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bento-console::-webkit-scrollbar {
+  display: none;
 }
 
 .bento-console.collapsed {
@@ -432,10 +439,95 @@ body {
   border-color: rgba(255, 255, 255, 0.32);
 }
 
-.bento-action.active {
-  background: rgba(255, 212, 133, 0.18);
+/* 拍手放烟花实时感应状态指示灯与音量条 */
+.clap-tile {
+  position: relative;
+  overflow: hidden;
+}
+
+.clap-tile .act-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.clap-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.clap-tile.active {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.22);
+}
+
+.clap-tile.active .clap-dot {
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+}
+
+.clap-tile.active .act-sub {
+  color: #a7f3d0;
+}
+
+.clap-meter-wrap {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.clap-meter-bar {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #34d399, var(--accent));
+  transition: width 0.06s linear;
+}
+
+/* 独立双切空间变形分段开关 (聚成圣诞树 <-> 散成漫天星河) */
+.morph-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  gap: 4px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.morph-seg-btn {
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.morph-seg-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.morph-seg-btn.active {
+  background: rgba(255, 212, 133, 0.20);
   border-color: var(--accent);
-  box-shadow: 0 0 14px rgba(255, 212, 133, 0.22);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 0 12px rgba(255, 212, 133, 0.18);
 }
 
 .act-title {

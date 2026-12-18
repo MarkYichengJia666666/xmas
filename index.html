@@ -63,38 +63,53 @@
       <div id="theme-group" class="spectrum-bars" role="group"></div>
     </section>
 
-    <!-- 模块 3：互动烟花与星河变形（大幅强化视觉引导与直白文案） -->
+    <!-- 模块 3：专属烟花互动（集中齐射、单发、拍手放烟花三种触发方式） -->
     <section class="bento-section">
-      <div class="section-label">03 / 专属烟花与星河变形</div>
+      <div class="section-label">03 / 专属烟花互动</div>
 
-      <!-- 醒目呼吸流光主按钮：压轴文字烟花大秀 -->
       <button id="btn-fireworks" class="bento-hero-firework" type="button">
         <div class="hero-fw-top">
-          <span class="hero-fw-title">🎆 绽放专属文字烟花秀</span>
-          <span class="hero-fw-cta">点击齐射 →</span>
+          <span class="hero-fw-title">🎆 放整场专属文字烟花秀</span>
+          <span class="hero-fw-cta">齐射 →</span>
         </div>
         <div id="fw-exclusive-badge" class="hero-fw-badge">
-          当前装载：皇家金瀑垂柳 +「平安喜乐」空中大字
+          专属花型：皇家金瀑垂柳 +「平安喜乐」
         </div>
       </button>
 
-      <!-- 双状态直白互动键：单发试放 + 散成星河/聚回圣诞树 -->
       <div class="action-bento-row">
         <button id="btn-single-shell" class="bento-action" type="button">
-          <span class="act-title">✨ 试放单发礼花</span>
-          <span id="single-fw-sub" class="act-sub">体验当前树种花型</span>
+          <span class="act-title">✨ 试放一发烟花</span>
+          <span id="single-fw-sub" class="act-sub">看当前树种花型</span>
         </button>
-        <button id="btn-scatter" class="bento-action" type="button">
-          <span id="scatter-title" class="act-title">🌌 散成漫天星河</span>
-          <span id="scatter-sub" class="act-sub">点击将树化作银河</span>
+        <button id="btn-clap" class="bento-action clap-tile" type="button">
+          <span class="act-title">
+            <span id="clap-dot" class="clap-dot"></span>
+            <span id="clap-title">👏 拍手放烟花</span>
+          </span>
+          <span id="clap-sub" class="act-sub">点击开启麦克风感应</span>
+          <span class="clap-meter-wrap"><span id="clap-meter-bar" class="clap-meter-bar"></span></span>
         </button>
       </div>
     </section>
 
-    <!-- 模块 4：双联屏拓扑切换 -->
+    <!-- 模块 4：圣诞树 / 漫天星河 形态独立双切开关 -->
     <section class="bento-section">
-      <div class="section-label">04 / 双联屏视口拓扑</div>
-      <select id="select-view-mode" class="bento-select" aria-label="双联屏显示拓扑">
+      <div class="section-label">04 / 圣诞树 ↔ 漫天星河变形</div>
+      <div class="morph-segmented" role="group" aria-label="空间形态切换">
+        <button id="btn-form-tree" class="morph-seg-btn active" type="button">
+          🎄 聚成圣诞树
+        </button>
+        <button id="btn-form-galaxy" class="morph-seg-btn" type="button">
+          🌌 散成漫天星河
+        </button>
+      </div>
+    </section>
+
+    <!-- 模块 5：双联屏视口模式 -->
+    <section class="bento-section">
+      <div class="section-label">05 / 车机双联屏模式</div>
+      <select id="select-view-mode" class="bento-select" aria-label="双联屏显示模式">
         <option value="single">单屏标准视界 (16:9)</option>
         <option value="preview">双联屏全景拼接预览 (32:9)</option>
         <option value="left">车机双屏 · 主驾左半幅</option>
@@ -103,15 +118,14 @@
       </select>
     </section>
 
-    <!-- 模块 5：声学与铭文定制 -->
+    <!-- 模块 6：八音盒与定制 -->
     <section class="bento-section">
-      <div class="section-label">05 / 声学与座舱铭文</div>
+      <div class="section-label">06 / 八音盒与文字定制</div>
       <div class="utility-grid">
-        <button id="btn-music" class="util-tile" type="button">八音盒</button>
-        <button id="btn-next-song" class="util-tile" type="button">切曲</button>
-        <button id="btn-clap" class="util-tile" type="button">声控脉冲</button>
-        <button id="btn-customize" class="util-tile" type="button">铭文定制</button>
-        <button id="btn-fullscreen" class="util-tile span-2" type="button">沉浸全屏显示</button>
+        <button id="btn-music" class="util-tile" type="button">🎵 八音盒</button>
+        <button id="btn-next-song" class="util-tile" type="button">⏭ 换一首</button>
+        <button id="btn-customize" class="util-tile" type="button">✍️ 改字/烟花词</button>
+        <button id="btn-fullscreen" class="util-tile" type="button">⛶ 全屏显示</button>
       </div>
     </section>
   </aside>
