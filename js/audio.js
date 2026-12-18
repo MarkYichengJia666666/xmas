@@ -189,7 +189,21 @@ export class CockpitAudio {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    if (type === 'spark') {
+    if (type === 'launch') {
+      // 礼花弹咻——升空呼啸声
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.46);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.09, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.5);
+    } else if (type === 'spark') {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';

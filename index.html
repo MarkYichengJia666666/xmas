@@ -6,139 +6,171 @@
   <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>星环圣诞树 · 车载 3K OLED 双联屏特别版</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000'/%3E%3Cpath fill='%23ffd97d' d='M32 6L14 48h36L32 6zm0 44v8'/%3E%3C/svg%3E" />
+  <title>星河座舱 · 车载 3K OLED 双联屏光影装置</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23000'/%3E%3Crect x='10' y='30' width='44' height='4' rx='2' fill='%23ffd485'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
-  <canvas id="gl-canvas" aria-label="车载 3K OLED 3D 星河圣诞树画布"></canvas>
+  <canvas id="gl-canvas" aria-label="车载 3K OLED 光影艺术画布"></canvas>
 
-  <!-- 单屏预览双联屏时的模拟中控/副驾中缝参考线 -->
+  <!-- 32:9 双联屏拼接预览物理中缝参考标尺 -->
   <div id="preview-bezel" class="preview-bezel hidden" aria-hidden="true">
-    <span class="bezel-tag left-tag">主驾 3K 中控屏 (左半幅)</span>
-    <div class="bezel-seam"></div>
-    <span class="bezel-tag right-tag">副驾 3K 娱乐屏 (右半幅 · 自动静音)</span>
+    <span class="bezel-label left">CENTER DISPLAY · 主驾中控屏</span>
+    <div class="bezel-line"></div>
+    <span class="bezel-label right">CO-DRIVER DISPLAY · 副驾娱乐屏 (静音同频)</span>
   </div>
 
-  <!-- 左上角座舱原生级悬浮标题区 -->
-  <header id="hero-header" class="hero-header">
-    <button id="btn-edit-quick" class="cockpit-badge" type="button" title="点击定制座舱标识与祝福语">
-      <span id="badge-text">✦ Li L8 · 冬日温暖座舱</span>
-    </button>
-    <h1 id="hero-title" class="hero-title">Merry Christmas</h1>
-    <p id="hero-subtitle" class="hero-subtitle">窗外京城风雪，窗内星河与你</p>
+  <!-- 顶部一字星环天际线车载 HUD 栏（彻底区别于传统网页贺卡排版） -->
+  <header id="hud-topbar" class="hud-topbar">
+    <div class="hud-brand-group">
+      <div class="hud-meta-row">
+        <span id="hud-clock" class="hud-clock">21:00</span>
+        <span class="hud-sep">/</span>
+        <button id="btn-edit-quick" class="hud-tag-btn" type="button" title="点击编辑座舱铭牌">
+          <span id="badge-text">LI AUTO L8 · COCKPIT EDITION</span>
+        </button>
+      </div>
+      <h1 id="hero-title" class="hud-main-title">星 河 入 座 舱</h1>
+      <p id="hero-subtitle" class="hud-sub-caption">窗外京城风雪 · 窗内一方暖境</p>
+    </div>
+
+    <div class="hud-star-ring-line" aria-hidden="true"></div>
+
+    <div class="hud-telemetry">
+      <span id="sync-pill" class="telemetry-readout">3K OLED · READY</span>
+      <button id="btn-pure-toggle" class="hud-keycap" type="button" title="隐藏全部界面用于拍照录屏 (H)">
+        纯净画幅 [H]
+      </button>
+    </div>
   </header>
 
-  <!-- 副驾右屏专属悬浮星愿贺卡（仅在副驾右屏 / 双屏拼接预览时优雅浮现） -->
-  <aside id="codriver-card" class="codriver-card hidden" aria-label="副驾专属星愿卡">
-    <div class="card-top-row">
-      <span id="codriver-to" class="codriver-to">致副驾专属</span>
-      <span id="xmas-countdown" class="xmas-countdown">🎄 圣诞季</span>
+  <!-- 左侧车载原生磁吸 Bento 矩阵中控坞（可一键折叠为星环窄条） -->
+  <aside id="bento-console" class="bento-console" aria-label="座舱光影矩阵中控面板">
+    <div class="console-head">
+      <span class="console-kicker">COCKPIT MATRIX · 光影中控</span>
+      <button id="btn-collapse-console" class="collapse-btn" type="button" title="折叠面板">◀</button>
     </div>
-    <p id="codriver-note" class="codriver-note">愿每一个冬夜归途，都有暖风、热饮与漫天星光相伴。</p>
-    <div class="card-actions">
-      <button id="btn-card-firework" class="gold-pill-btn" type="button">🎆 点亮专属星愿烟花</button>
-    </div>
+
+    <!-- 模块 1：四大独立 3D 奇境矩阵 -->
+    <section class="bento-section">
+      <div class="section-label">01 / 四大奇境装置</div>
+      <div id="shape-group" class="sculpture-grid" role="group"></div>
+    </section>
+
+    <!-- 模块 2：五道金属光谱色带（告别小圆点） -->
+    <section class="bento-section">
+      <div class="section-label">02 / 座舱光谱色带</div>
+      <div id="theme-group" class="spectrum-bars" role="group"></div>
+    </section>
+
+    <!-- 模块 3：礼花盛典与空间解构 -->
+    <section class="bento-section">
+      <div class="section-label">03 / 礼花与空间形态</div>
+      <div class="action-bento-row">
+        <button id="btn-fireworks" class="bento-action primary-action" type="button">
+          <span class="act-title">礼花盛典</span>
+          <span class="act-sub">多发金柳 · 星愿大字</span>
+        </button>
+        <button id="btn-scatter" class="bento-action" type="button">
+          <span id="scatter-title" class="act-title">星云解构</span>
+          <span class="act-sub">深空旋臂漫游</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 模块 4：双联屏拓扑切换 -->
+    <section class="bento-section">
+      <div class="section-label">04 / 双联屏视口拓扑</div>
+      <select id="select-view-mode" class="bento-select" aria-label="双联屏显示拓扑">
+        <option value="single">单屏标准视界 (16:9)</option>
+        <option value="preview">双联屏全景拼接预览 (32:9)</option>
+        <option value="left">车机双屏 · 主驾左半幅</option>
+        <option value="right">车机双屏 · 副驾右半幅</option>
+        <option value="mirror">车机双屏 · 同步双主树</option>
+      </select>
+    </section>
+
+    <!-- 模块 5：声学与铭文定制 -->
+    <section class="bento-section">
+      <div class="section-label">05 / 声学与座舱铭文</div>
+      <div class="utility-grid">
+        <button id="btn-music" class="util-tile" type="button">八音盒</button>
+        <button id="btn-next-song" class="util-tile" type="button">切曲</button>
+        <button id="btn-clap" class="util-tile" type="button">声控脉冲</button>
+        <button id="btn-customize" class="util-tile" type="button">铭文定制</button>
+        <button id="btn-fullscreen" class="util-tile span-2" type="button">沉浸全屏显示</button>
+      </div>
+    </section>
   </aside>
 
-  <!-- 右上角状态胶囊与纯净模式唤醒按钮 -->
-  <div id="top-status-bar" class="top-status-bar">
-    <span id="sync-pill" class="status-pill">🕒 3K OLED 满血渲染</span>
-    <button id="btn-pure-toggle" class="icon-pill" type="button" title="隐藏全部界面用于拍照录视频 (H)">
-      纯净出片
-    </button>
-  </div>
-
-  <!-- 纯净隐藏态下的极微弱唤醒角标 -->
-  <button id="btn-wake-ui" class="wake-pill hidden" type="button" title="点击恢复控制栏">
-    ✦ 唤出控制舱
+  <!-- 折叠中控坞后的左侧极简竖向星环拉手 -->
+  <button id="btn-expand-console" class="console-tab-handle hidden" type="button" title="展开光影中控">
+    <span class="handle-bar"></span>
+    <span class="handle-text">光影中控</span>
   </button>
 
-  <!-- 轻提示 Toast -->
-  <div id="toast" class="toast hidden" role="status"></div>
-
-  <!-- 车载大触控毛玻璃底部控制舱 -->
-  <nav id="cockpit-dock" class="cockpit-dock" aria-label="圣诞树座舱控制栏">
-    <!-- 1. 四大树形切换 -->
-    <div id="shape-group" class="dock-segment" role="group" aria-label="树形切换"></div>
-
-    <div class="dock-divider"></div>
-
-    <!-- 2. 形态散开 & 3-2-1 烟花大秀 -->
-    <div class="dock-segment">
-      <button id="btn-scatter" class="dock-btn" type="button">🌌 星云散开</button>
-      <button id="btn-fireworks" class="dock-btn highlight-btn" type="button">🎆 烟花秀</button>
+  <!-- 副驾右屏专属极简建筑感铭牌（仅在副驾右屏 / 32:9 预览时显示） -->
+  <aside id="codriver-card" class="codriver-plaque hidden" aria-label="副驾专属铭牌">
+    <div class="plaque-accent-line"></div>
+    <div class="plaque-header">
+      <span id="codriver-to" class="plaque-kicker">CO-DRIVER · 副驾专属铭牌</span>
+      <span id="xmas-countdown" class="plaque-date">DEC · 25</span>
     </div>
+    <p id="codriver-note" class="plaque-body">凛冬雪落长街，幸有一方温暖座舱，陪你奔赴每一程有光的归途。</p>
+    <button id="btn-card-firework" class="plaque-trigger" type="button">
+      <span>发射副驾星愿礼花</span>
+      <span class="arrow">→</span>
+    </button>
+  </aside>
 
-    <div class="dock-divider"></div>
+  <!-- 纯净画幅恢复角标 -->
+  <button id="btn-wake-ui" class="wake-corner hidden" type="button">恢复 HUD 界面</button>
 
-    <!-- 3. 五套高定 HDR 主题色卡 -->
-    <div id="theme-group" class="dock-segment swatches-wrap" role="group" aria-label="主题色卡"></div>
+  <!-- 顶部科技风状态提示条 -->
+  <div id="toast" class="hud-toast hidden" role="status"></div>
 
-    <div class="dock-divider"></div>
-
-    <!-- 4. 双联屏角色切换 -->
-    <div class="dock-segment">
-      <select id="select-view-mode" class="dock-select" aria-label="双联屏显示模式">
-        <option value="single">🖥 独立单屏</option>
-        <option value="preview">🚘 双联屏拼接预览</option>
-        <option value="left">⬅️ 双屏 · 主驾左屏</option>
-        <option value="right">➡️ 双屏 · 副驾右屏</option>
-        <option value="mirror">🪞 双屏 · 同步双树</option>
-      </select>
-    </div>
-
-    <div class="dock-divider"></div>
-
-    <!-- 5. 音乐、声控、定制与全屏 -->
-    <div class="dock-segment">
-      <button id="btn-music" class="dock-btn" type="button" title="开关内置圣诞八音盒 (M)">🎵 音乐</button>
-      <button id="btn-next-song" class="dock-btn icon-only" type="button" title="切换下一首曲目 (N)">⏭</button>
-      <button id="btn-clap" class="dock-btn" type="button" title="开启拍手/声控绽放烟花">🎙️ 拍手</button>
-      <button id="btn-customize" class="dock-btn" type="button" title="定制专属祝福语与烟花文字">✍️ 定制</button>
-      <button id="btn-fullscreen" class="dock-btn" type="button" title="全屏沉浸显示 (F)">⛶ 全屏</button>
-    </div>
-  </nav>
-
-  <!-- 专属祝福与烟花文字定制弹窗 -->
+  <!-- 铭文定制面板 -->
   <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h2 id="modal-title">✍️ 定制专属座舱圣诞彩蛋</h2>
-        <button id="btn-modal-close" class="close-btn" type="button" aria-label="关闭">✕</button>
+    <div class="modal-card">
+      <div class="modal-top">
+        <div>
+          <div class="console-kicker">INSCRIPTION CONFIG</div>
+          <h2 id="modal-title">定制座舱铭文与空中礼花字</h2>
+        </div>
+        <button id="btn-modal-close" class="modal-close" type="button">✕</button>
       </div>
-      <p class="modal-tip">修改后会自动编码进网址，在手机配好后用理想 App 扫码推上车机即可免打字直达！</p>
+      <p class="modal-desc">所有定制参数自动编码进 URL Hash，手机设好后用理想 App 扫码发送至车机浏览器即可零打字呈现。</p>
 
-      <div class="form-grid">
-        <label class="field">
-          <span>左上角座舱徽标（可填车型或纪念日，留空则隐藏）</span>
-          <input id="inp-badge" type="text" maxlength="26" placeholder="例如：✦ Li L8 · 冬日温暖座舱" />
+      <div class="form-stack">
+        <label class="form-row">
+          <span>顶部座舱型号/纪念铭牌（留空可隐藏）</span>
+          <input id="inp-badge" type="text" maxlength="32" placeholder="LI AUTO L8 · COCKPIT EDITION" />
         </label>
-        <label class="field">
-          <span>主标题祝福语</span>
-          <input id="inp-title" type="text" maxlength="28" placeholder="Merry Christmas" />
+        <label class="form-row">
+          <span>主视觉大标题（推荐字间留空，极具东方现代高级感）</span>
+          <input id="inp-title" type="text" maxlength="28" placeholder="星 河 入 座 舱" />
         </label>
-        <label class="field">
-          <span>副标题冬日诗句</span>
-          <input id="inp-subtitle" type="text" maxlength="40" placeholder="窗外京城风雪，窗内星河与你" />
+        <label class="form-row">
+          <span>副标题冬日注脚</span>
+          <input id="inp-subtitle" type="text" maxlength="40" placeholder="窗外京城风雪 · 窗内一方暖境" />
         </label>
-        <label class="field">
-          <span>🎆 3-2-1 粒子烟花绽放文字（强烈推荐填昵称或 4-8 字心愿）</span>
-          <input id="inp-firework" type="text" maxlength="14" placeholder="例如：平安喜乐 / 圣诞快乐" />
+        <label class="form-row">
+          <span>空中高定双层描边礼花大字（4-8 字最佳，支持姓名或心愿）</span>
+          <input id="inp-firework" type="text" maxlength="12" placeholder="平安喜乐" />
         </label>
-        <label class="field">
-          <span>副驾右屏贺卡抬头</span>
-          <input id="inp-codriver-to" type="text" maxlength="18" placeholder="致副驾专属" />
+        <label class="form-row">
+          <span>副驾右屏铭牌抬头</span>
+          <input id="inp-codriver-to" type="text" maxlength="22" placeholder="CO-DRIVER · 副驾专属铭牌" />
         </label>
-        <label class="field">
-          <span>副驾右屏贺卡正文</span>
-          <input id="inp-codriver-note" type="text" maxlength="60" placeholder="愿每一个冬夜归途，都有暖风、热饮与漫天星光相伴。" />
+        <label class="form-row">
+          <span>副驾右屏寄语正文</span>
+          <input id="inp-codriver-note" type="text" maxlength="64" placeholder="凛冬雪落长街，幸有一方温暖座舱..." />
         </label>
       </div>
 
-      <div class="modal-footer">
-        <button id="btn-copy-link" class="secondary-btn" type="button">🔗 复制专属配置链接</button>
-        <button id="btn-save-fire" class="primary-btn" type="button">✨ 保存并立刻放一场烟花</button>
+      <div class="modal-actions">
+        <button id="btn-copy-link" class="btn-ghost" type="button">复制专属车机链接</button>
+        <button id="btn-save-fire" class="btn-solid" type="button">应用并齐射礼花盛典</button>
       </div>
     </div>
   </div>

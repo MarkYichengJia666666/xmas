@@ -1,5 +1,5 @@
 /**
- * 3K OLED 车载双联屏星河圣诞树 - WebGL2 HDR 渲染与物理粒子特效引擎
+ * 车载 3K OLED 双联屏星环座舱 - WebGL2 HDR 渲染与电影级多级拖尾礼花引擎 (v2)
  */
 
 import {
@@ -7,11 +7,14 @@ import {
   SHAPES,
   QUALITY_LEVELS,
   buildParticleBuffers,
+  buildCyberWireframeLines,
   rasterizeTextToPoints,
 } from './presets.js';
 import {
   TREE_VERT,
   TREE_FRAG,
+  LINE_VERT,
+  LINE_FRAG,
   FX_VERT,
   FX_FRAG,
   QUAD_VERT,
@@ -47,7 +50,6 @@ function createProgram(gl, vsSrc, fsSrc) {
   return p;
 }
 
-// 非对称透视投影矩阵（用于 32:9 左/右分屏零畸变无缝拼接）
 function perspectiveOffCenter(out, left, right, bottom, top, near, far) {
   const x = (2 * near) / (right - left);
   const y = (2 * near) / (top - bottom);
@@ -101,19 +103,16 @@ export class CarXmasEngine {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
     });
-    if (!gl) {
-      throw new Error('当前浏览器不支持 WebGL2');
-    }
+    if (!gl) throw new Error('当前浏览器不支持 WebGL2');
     this.gl = gl;
     this.extFloat = gl.getExtension('EXT_color_buffer_float');
     gl.getExtension('OES_texture_float_linear');
 
-    // 状态
-    this.viewMode = 'single'; // 'single' | 'left' | 'right' | 'mirror' | 'preview'
+    this.viewMode = 'single';
     this.quality = QUALITY_LEVELS.ultra3k;
     this.autoRotate = true;
     this.manualYaw = 0;
-    this.manualPitch = 0.05;
+    this.manualPitch = 0.06;
     this.zoom = 1.0;
 
     this.shapeIdxA = 0;
@@ -122,28 +121,32 @@ export class CarXmasEngine {
 
     this.scatterTarget = 0.0;
     this.scatterValue = 0.0;
-
     this.introProgress = 0.0;
     this.introStartWall = Date.now();
 
     this.currentTheme = this._cloneThemeColors(THEMES[0]);
     this.targetTheme = THEMES[0];
 
-    // 相机矩阵
     this.projMat = new Float32Array(16);
     this.viewMat = new Float32Array(16);
-    this.lastWorldCenter = [0, 0.22, 0];
-    this.lastEye = [0, 0.42, 6.2];
 
-    // 动态特效粒子池（最大 9,000 颗：文字烟花 + 触屏烟花 + 跨屏星鹿流星轨迹）
-    this.maxFx = 9000;
-    this.fxPosSize = new Float32Array(this.maxFx * 4);
-    this.fxColAlpha = new Float32Array(this.maxFx * 4);
-    this.fxParticles = [];
+    // 电影级多级礼花引擎缓冲：
+    // 1) 点精灵池 (爆心闪光核、频闪银星、高清双层文字粒子)
+    this.maxFxPoints = 9500;
+    this.fxPosSize = new Float32Array(this.maxFxPoints * 4);
+    this.fxColAlpha = new Float32Array(this.maxFxPoints * 4);
+    this.fxPoints = [];
+
+    // 2) 流光长拖尾丝带池 (gl.LINES：升空火箭光尾、金柳垂丝弧线、跨屏流星拖尾、全息几何线框)
+    this.maxLineVerts = 28000;
+    this.linePosBuf = new Float32Array(this.maxLineVerts * 3);
+    this.lineColBuf = new Float32Array(this.maxLineVerts * 4);
+    this.streamers = []; // 带 8 节历史空间轨迹节点的流光丝
+    this.rockets = [];   // 升空礼花弹
     this.showQueue = [];
-    this.lastCometSlot = -1;
 
-    // 帧率自适应稳帧器
+    this.cyberBaseLines = buildCyberWireframeLines();
+
     this.fpsFrames = 0;
     this.fpsLastCheck = performance.now();
     this.currentFps = 60;
@@ -151,7 +154,7 @@ export class CarXmasEngine {
 
     this._initPrograms();
     this._initTreeGeometry();
-    this._initFxGeometry();
+    this._initFxAndLineGeometry();
     this.resize();
   }
 
@@ -166,6 +169,7 @@ export class CarXmasEngine {
   _initPrograms() {
     const gl = this.gl;
     this.progTree = createProgram(gl, TREE_VERT, TREE_FRAG);
+    this.progLine = createProgram(gl, LINE_VERT, LINE_FRAG);
     this.progFx = createProgram(gl, FX_VERT, FX_FRAG);
     this.progPrefilter = createProgram(gl, QUAD_VERT, BLOOM_PREFILTER_FRAG);
     this.progBlur = createProgram(gl, QUAD_VERT, BLOOM_BLUR_FRAG);
@@ -175,7 +179,7 @@ export class CarXmasEngine {
 
   _initTreeGeometry() {
     const gl = this.gl;
-    const data = buildParticleBuffers(64000);
+    const data = buildParticleBuffers(60000);
     this.totalParticles = data.totalCount;
 
     const makeBuf = (arr) => {
@@ -186,9 +190,9 @@ export class CarXmasEngine {
     };
 
     this.shapeBuffers = [
-      makeBuf(data.posHelix),
-      makeBuf(data.posPine),
-      makeBuf(data.posSpire),
+      makeBuf(data.posRibbon),
+      makeBuf(data.posForest),
+      makeBuf(data.posCyber),
       makeBuf(data.posHeart),
     ];
     this.bufNebula = makeBuf(data.posNebula);
@@ -222,11 +226,12 @@ export class CarXmasEngine {
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
   }
 
-  _initFxGeometry() {
+  _initFxAndLineGeometry() {
     const gl = this.gl;
+
+    // 点特效 VAO
     this.fxVao = gl.createVertexArray();
     gl.bindVertexArray(this.fxVao);
-
     this.bufFxPos = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufFxPos);
     gl.bufferData(gl.ARRAY_BUFFER, this.fxPosSize.byteLength, gl.DYNAMIC_DRAW);
@@ -236,6 +241,21 @@ export class CarXmasEngine {
     this.bufFxCol = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufFxCol);
     gl.bufferData(gl.ARRAY_BUFFER, this.fxColAlpha.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+
+    // 流光长拖尾与全息线框 VAO
+    this.lineVao = gl.createVertexArray();
+    gl.bindVertexArray(this.lineVao);
+    this.bufLinePos = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bufLinePos);
+    gl.bufferData(gl.ARRAY_BUFFER, this.linePosBuf.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    this.bufLineCol = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bufLineCol);
+    gl.bufferData(gl.ARRAY_BUFFER, this.lineColBuf.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
 
@@ -258,9 +278,7 @@ export class CarXmasEngine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
 
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    if (status !== gl.FRAMEBUFFER_COMPLETE && this.extFloat) {
-      // 回退 RGBA8 确保所有安卓车机 WebView 100% 兼容
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && this.extFloat) {
       this.extFloat = null;
       gl.deleteFramebuffer(fbo);
       gl.deleteTexture(tex);
@@ -270,21 +288,19 @@ export class CarXmasEngine {
     return { fbo, tex, w, h };
   }
 
-  _disposeFBO(target) {
-    if (!target) return;
-    this.gl.deleteFramebuffer(target.fbo);
-    this.gl.deleteTexture(target.tex);
+  _disposeFBO(t) {
+    if (!t) return;
+    this.gl.deleteFramebuffer(t.fbo);
+    this.gl.deleteTexture(t.tex);
   }
 
   resize() {
     const cssW = Math.max(1, window.innerWidth);
     const cssH = Math.max(1, window.innerHeight);
-    const maxAllowedDpr = Math.min(this.quality.maxDpr, this.dynamicDprCap);
-    this.dpr = Math.min(window.devicePixelRatio || 1, maxAllowedDpr);
+    this.dpr = Math.min(window.devicePixelRatio || 1, Math.min(this.quality.maxDpr, this.dynamicDprCap));
 
     const w = Math.max(2, Math.round(cssW * this.dpr));
     const h = Math.max(2, Math.round(cssH * this.dpr));
-
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
@@ -323,14 +339,6 @@ export class CarXmasEngine {
     this.viewMode = mode;
   }
 
-  setQuality(qId) {
-    if (QUALITY_LEVELS[qId]) {
-      this.quality = QUALITY_LEVELS[qId];
-      this.dynamicDprCap = this.quality.maxDpr;
-      this.resize();
-    }
-  }
-
   toggleScatter(forceVal) {
     this.scatterTarget = typeof forceVal === 'number' ? forceVal : (this.scatterTarget > 0.5 ? 0.0 : 1.0);
     return this.scatterTarget > 0.5;
@@ -343,136 +351,292 @@ export class CarXmasEngine {
 
   resetCamera() {
     this.manualYaw = 0;
-    this.manualPitch = 0.05;
+    this.manualPitch = 0.06;
     this.zoom = 1.0;
   }
 
-  // 在 3D 世界坐标生成绚丽星光爆裂烟花
-  spawnBurst(wx, wy, wz = 0.2, count = 200, customColor = null, speedScale = 1.0) {
+  // ==================== 电影级多级流光拖尾礼花系统 ====================
+
+  _pushStreamer(x, y, z, vx, vy, vz, col, life, drag = 1.85, gravity = 1.65, strobeEnd = true) {
+    if (this.streamers.length >= 1500) this.streamers.shift();
+    const trail = [];
+    for (let k = 0; k < 8; k++) trail.push(x, y, z);
+    this.streamers.push({
+      x, y, z, vx, vy, vz,
+      r: col[0], g: col[1], b: col[2],
+      age: 0,
+      life,
+      drag,
+      gravity,
+      strobeEnd,
+      trail,
+      trailAcc: 0,
+    });
+  }
+
+  _pushPoint(pt) {
+    if (this.fxPoints.length >= this.maxFxPoints - 10) this.fxPoints.shift();
+    this.fxPoints.push(pt);
+  }
+
+  /**
+   * 发射一枚带摇曳金尾的升空礼花弹，抵达顶点后轰然绽放不同花型！
+   * shellType: 'willow' (金柳垂丝) | 'saturn' (双层牡丹星环) | 'heart' (立体玫瑰心)
+   */
+  launchMortar(targetX, targetY, targetZ = 0.15, shellType = 'willow', scale = 1.0) {
+    const startX = targetX + (Math.random() - 0.5) * 0.55;
+    const startY = -1.92;
+    const flightDur = 0.52 + Math.random() * 0.14;
+    const trail = [];
+    for (let k = 0; k < 8; k++) trail.push(startX, startY, targetZ);
+
+    this.rockets.push({
+      sx: startX, sy: startY, sz: targetZ,
+      tx: targetX, ty: targetY, tz: targetZ,
+      x: startX, y: startY, z: targetZ,
+      age: 0,
+      dur: flightDur,
+      wobblePhase: Math.random() * Math.PI * 2,
+      shellType,
+      scale,
+      trail,
+    });
+    this.callbacks.onSfx?.('launch');
+  }
+
+  /**
+   * 空中爆裂核心：HDR 过曝闪白核 + 冲击波星环 + 120 束长拖尾弯曲流光丝 + 二次频闪银星！
+   */
+  detonateShell(wx, wy, wz = 0.15, shellType = 'willow', scale = 1.0) {
+    this.callbacks.onSfx?.('firework');
     const pal = this.targetTheme.palette;
+    const gold = [3.9, 2.95, 1.35];
+    const starC = this.targetTheme.starColor;
+
+    // 1) 爆炸瞬间中心 HDR 炽白闪光球 (Flash Core)
+    this._pushPoint({
+      kind: 'flash',
+      x: wx, y: wy, z: wz,
+      vx: 0, vy: 0, vz: 0,
+      size: 22.0 * scale,
+      r: 5.5, g: 5.0, b: 4.2,
+      age: 0,
+      life: 0.24,
+    });
+
+    if (shellType === 'heart') {
+      // 立体玫瑰金爱心礼花弹
+      const count = 110;
+      for (let i = 0; i < count; i++) {
+        const t = (i / count) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(t), 3) / 16.0;
+        const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16.0;
+        const spd = (2.25 + (Math.random() - 0.5) * 0.22) * scale;
+        const col = i % 3 === 0 ? [4.2, 2.2, 2.9] : [3.8, 1.3, 2.1];
+        this._pushStreamer(
+          wx, wy, wz,
+          hx * spd, hy * spd + 0.35, (Math.random() - 0.5) * 0.55,
+          col,
+          1.65 + Math.random() * 0.45,
+          2.05,
+          1.15,
+          true
+        );
+      }
+      return;
+    }
+
+    if (shellType === 'saturn') {
+      // 内层高饱和双色牡丹球 + 外圈倾斜土星金环
+      const innerCount = 85;
+      for (let i = 0; i < innerCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const spd = (1.75 + Math.random() * 1.15) * scale;
+        const c = pal[i % 2 === 0 ? 0 : 3];
+        this._pushStreamer(
+          wx, wy, wz,
+          Math.sin(phi) * Math.cos(theta) * spd,
+          Math.cos(phi) * spd + 0.3,
+          Math.sin(phi) * Math.sin(theta) * spd,
+          [c[0] * 1.45, c[1] * 1.45, c[2] * 1.45],
+          1.55 + Math.random() * 0.5,
+          1.95,
+          1.45,
+          true
+        );
+      }
+      // 外层金色行星光环
+      const ringCount = 64;
+      const tilt = 0.45;
+      for (let i = 0; i < ringCount; i++) {
+        const a = (i / ringCount) * Math.PI * 2;
+        const rSpd = 3.35 * scale;
+        const rx = Math.cos(a) * rSpd;
+        const rz = Math.sin(a) * rSpd;
+        this._pushStreamer(
+          wx, wy, wz,
+          rx, rz * Math.sin(tilt) + 0.25, rz * Math.cos(tilt),
+          gold,
+          1.85,
+          2.1,
+          0.95,
+          true
+        );
+      }
+      return;
+    }
+
+    // 默认王牌花型：迪士尼级「金柳锦冠垂丝礼花 (Golden Brocade Willow)」
+    const count = 128;
     for (let i = 0; i < count; i++) {
-      if (this.fxParticles.length >= this.maxFx - 20) this.fxParticles.shift();
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const spd = (0.65 + Math.random() * 2.15) * speedScale;
-      const col = customColor || pal[i % pal.length];
-      this.fxParticles.push({
-        kind: 'spark',
-        x: wx,
-        y: wy,
-        z: wz,
-        vx: Math.sin(phi) * Math.cos(theta) * spd,
-        vy: Math.cos(phi) * spd + 0.35,
-        vz: Math.sin(phi) * Math.sin(theta) * spd,
-        size: 1.45 + Math.random() * 1.95,
-        r: col[0] * 1.35,
-        g: col[1] * 1.35,
-        b: col[2] * 1.35,
-        age: 0,
-        life: 1.25 + Math.random() * 1.05,
-      });
+      // 斐波那契球面均匀分布，告别杂乱空洞！
+      const yDir = 1 - (i / (count - 1)) * 2;
+      const radiusAtY = Math.sqrt(Math.max(0, 1 - yDir * yDir));
+      const theta = i * 2.39996323;
+      const jitter = 0.86 + Math.random() * 0.28;
+      const spd = 2.95 * scale * jitter;
+      const isAccent = i % 5 === 0;
+      const c = isAccent ? starC : gold;
+
+      this._pushStreamer(
+        wx, wy, wz,
+        Math.cos(theta) * radiusAtY * spd,
+        yDir * spd + 0.55,
+        Math.sin(theta) * radiusAtY * spd,
+        [c[0] * 1.25, c[1] * 1.15, c[2] * 1.05],
+        1.95 + Math.random() * 0.65,
+        1.72,  // 空气阻力让爆开迅速悬停并转为柔美垂柳下落！
+        1.85,  // 垂柳重力弧线
+        true
+      );
     }
   }
 
-  // 将文字点阵化为悬空 3D 粒子烟花绽放
-  spawnTextFirework(text, centerX = 0.0, centerY = 1.15, scale = 1.28) {
-    const pts = rasterizeTextToPoints(text, 2600);
-    const num = pts.length / 3;
-    const pal = this.targetTheme.palette;
-    const starC = this.targetTheme.starColor;
+  // 兼容同步接口（触屏指尖直接升空或原地炸开一朵精致礼花）
+  spawnBurst(wx, wy, wz = 0.2) {
+    const types = ['willow', 'saturn', 'heart'];
+    const pick = types[Math.floor(Math.random() * types.length)];
+    if (wy > -0.6) {
+      this.launchMortar(wx, wy, wz, pick, 0.82);
+    } else {
+      this.detonateShell(wx, wy, wz, pick, 0.78);
+    }
+  }
 
-    for (let i = 0; i < num; i++) {
-      if (this.fxParticles.length >= this.maxFx - 10) this.fxParticles.shift();
-      const tx = centerX + pts[i * 3] * scale;
-      const ty = centerY + pts[i * 3 + 1] * scale;
-      const tz = pts[i * 3 + 2] * scale;
-      const c = i % 4 === 0 ? starC : pal[1];
-      this.fxParticles.push({
+  /**
+   * 高定双层描边 + 垂落流金火星文字礼花
+   */
+  spawnTextFirework(text, centerX = 0.0, centerY = 1.15, scale = 1.25) {
+    const pts = rasterizeTextToPoints(text, 3000);
+    const starC = this.targetTheme.starColor;
+    const accentC = this.targetTheme.palette[1];
+
+    // 中心过曝冲击闪白
+    this._pushPoint({
+      kind: 'flash',
+      x: centerX, y: centerY, z: 0.2,
+      vx: 0, vy: 0, vz: 0,
+      size: 28.0,
+      r: 5.5, g: 4.8, b: 3.6,
+      age: 0,
+      life: 0.28,
+    });
+
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const tx = centerX + p.nx * scale;
+      const ty = centerY + p.ny * scale;
+      const tz = (Math.random() - 0.5) * 0.06;
+      const c = p.isEdge ? [4.6, 4.2, 3.3] : [accentC[0] * 1.35, accentC[1] * 1.25, accentC[2] * 1.15];
+
+      this._pushPoint({
         kind: 'glyph',
-        x: centerX + (Math.random() - 0.5) * 0.16,
-        y: centerY - 0.25 + (Math.random() - 0.5) * 0.16,
-        z: 0,
+        x: centerX + (Math.random() - 0.5) * 0.22,
+        y: centerY + (Math.random() - 0.5) * 0.22,
+        z: 0.1,
         tx,
         ty,
         tz,
-        size: 1.35 + Math.random() * 0.9,
-        r: c[0] * 1.3,
-        g: c[1] * 1.3,
-        b: c[2] * 1.3,
+        isEdge: p.isEdge,
+        dripDelay: 1.8 + Math.random() * 1.6,
+        size: p.isEdge ? (1.85 + Math.random() * 0.65) : (1.2 + Math.random() * 0.5),
+        r: c[0],
+        g: c[1],
+        b: c[2],
+        phase: Math.random() * Math.PI * 2,
         age: 0,
-        life: 3.6 + Math.random() * 0.7,
+        life: 3.9 + Math.random() * 0.8,
       });
+
+      // 笔画外沿随机迸射出几束流金垂柳长丝，彻底消除呆板电子屏字幕感！
+      if (p.isEdge && i % 28 === 0) {
+        const ang = Math.atan2(p.ny, p.nx) + (Math.random() - 0.5) * 0.5;
+        const spd = 1.35 + Math.random() * 1.2;
+        this._pushStreamer(
+          tx, ty, tz,
+          Math.cos(ang) * spd, Math.sin(ang) * spd + 0.4, (Math.random() - 0.5) * 0.8,
+          starC,
+          1.35 + Math.random() * 0.4,
+          2.1,
+          1.6,
+          true
+        );
+      }
     }
   }
 
   /**
-   * 触发完整的 3 → 2 → 1 专属文字粒子烟花大秀
+   * 交响级多发齐射礼花大秀（告别廉价单发散点！）
    */
-  triggerFireworkShow(blessingText = '平安喜乐', startAtWall = Date.now()) {
+  triggerFireworkShow(blessingText = '星河常明', startAtWall = Date.now()) {
     const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
-    // 双联屏模式下将文字烟花居中在副驾右屏星空上方 (x=4.95)，彻底避开物理双屏中缝切字！主驾同步绽放双礼花拱卫主树！
     const textCx = isWide ? 4.95 : 0.0;
-    this.showQueue = [
-      { at: startAtWall + 50, fn: () => { this._spawnCountdownDigit('3', textCx); this.callbacks.onSfx?.('tick'); } },
-      { at: startAtWall + 1050, fn: () => { this._spawnCountdownDigit('2', textCx); this.callbacks.onSfx?.('tick'); } },
-      { at: startAtWall + 2050, fn: () => { this._spawnCountdownDigit('1', textCx); this.callbacks.onSfx?.('tick'); } },
-      {
-        at: startAtWall + 3050,
-        fn: () => {
-          this.callbacks.onSfx?.('firework');
-          this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.18);
-          if (isWide) {
-            this.spawnBurst(-1.55, 1.55, -0.2, 240, this.targetTheme.starColor, 1.28);
-            this.spawnBurst(1.45, 1.65, -0.2, 240, null, 1.28);
-          } else {
-            this.spawnBurst(-1.65, 1.35, -0.3, 220, null, 1.25);
-            this.spawnBurst(1.65, 1.35, -0.3, 220, null, 1.25);
-          }
-        },
-      },
-      {
-        at: startAtWall + 4350,
-        fn: () => {
-          this.callbacks.onSfx?.('firework');
-          if (isWide) {
-            this.spawnBurst(0.0, 2.25, -0.2, 220, this.targetTheme.starColor, 1.32);
-            this.spawnBurst(6.6, 1.85, 0.1, 220, null, 1.28);
-          } else {
-            this.spawnBurst(-0.95, 1.85, 0.1, 220, this.targetTheme.starColor, 1.3);
-            this.spawnBurst(0.95, 1.75, 0.1, 220, null, 1.3);
-          }
-        },
-      },
-    ];
-  }
 
-  _spawnCountdownDigit(digit, cx) {
-    const pts = rasterizeTextToPoints(digit, 900);
-    const num = pts.length / 3;
-    const sc = this.targetTheme.starColor;
-    for (let i = 0; i < num; i++) {
-      if (this.fxParticles.length >= this.maxFx - 10) this.fxParticles.shift();
-      this.fxParticles.push({
-        kind: 'glyph',
-        x: cx,
-        y: 0.75,
-        z: 0.2,
-        tx: cx + pts[i * 3] * 1.15,
-        ty: 0.75 + pts[i * 3 + 1] * 1.15,
-        tz: 0.2 + pts[i * 3 + 2],
-        size: 1.65,
-        r: sc[0] * 1.35,
-        g: sc[1] * 1.35,
-        b: sc[2] * 1.35,
-        age: 0,
-        life: 0.92,
-      });
+    if (isWide) {
+      this.showQueue = [
+        // 第一波：主驾与副驾左右交错升空金柳垂丝礼花
+        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.65, 1.65, -0.2, 'willow', 0.95) },
+        { at: startAtWall + 280,  fn: () => this.launchMortar(6.65, 1.72, -0.1, 'saturn', 0.95) },
+        { at: startAtWall + 550,  fn: () => this.launchMortar(1.48, 1.85, -0.2, 'heart', 0.92) },
+        // 第二波：主火箭直冲副驾夜空正中央，轰然炸出双层描边流金星愿大字！
+        {
+          at: startAtWall + 1150,
+          fn: () => {
+            this.callbacks.onSfx?.('launch');
+            this.launchMortar(textCx, 1.22, 0.1, 'willow', 1.12);
+          },
+        },
+        {
+          at: startAtWall + 1720,
+          fn: () => {
+            this.callbacks.onSfx?.('firework');
+            this.spawnTextFirework(blessingText, textCx, 1.18, 1.38);
+          },
+        },
+        // 第三波：主副驾双屏齐射锦冠谢幕礼炮
+        { at: startAtWall + 2650, fn: () => this.launchMortar(-1.25, 2.05, -0.25, 'saturn', 1.02) },
+        { at: startAtWall + 2850, fn: () => this.launchMortar(3.35, 2.08, -0.2, 'willow', 1.0) },
+        { at: startAtWall + 3050, fn: () => this.launchMortar(6.85, 2.02, -0.2, 'heart', 0.98) },
+      ];
+    } else {
+      this.showQueue = [
+        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.75, 1.55, -0.2, 'willow', 0.92) },
+        { at: startAtWall + 320,  fn: () => this.launchMortar(1.75, 1.62, -0.2, 'saturn', 0.92) },
+        { at: startAtWall + 950,  fn: () => this.launchMortar(0.0, 1.25, 0.1, 'willow', 1.08) },
+        {
+          at: startAtWall + 1520,
+          fn: () => {
+            this.callbacks.onSfx?.('firework');
+            this.spawnTextFirework(blessingText, 0.0, 1.22, 1.22);
+          },
+        },
+        { at: startAtWall + 2450, fn: () => this.launchMortar(-1.35, 2.05, -0.2, 'heart', 0.95) },
+        { at: startAtWall + 2680, fn: () => this.launchMortar(1.35, 2.05, -0.2, 'willow', 0.98) },
+      ];
     }
   }
 
-  /**
-   * 屏幕点击坐标转换为 3D 世界坐标并绽放星光
-   */
   screenToWorld(clientX, clientY) {
     const nx = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     const ny = 1 - (clientY / Math.max(1, window.innerHeight)) * 2;
@@ -480,13 +644,12 @@ export class CarXmasEngine {
 
     if (!isWide) {
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      const halfH = Math.tan((46 * Math.PI) / 360) * (6.2 * this.zoom);
+      const halfH = Math.tan((46 * Math.PI) / 360) * (7.05 * this.zoom);
       const halfW = halfH * aspect;
-      return [nx * halfW, 0.32 + ny * halfH, 0.35];
+      return [nx * halfW, 0.25 + ny * halfH, 0.25];
     }
 
-    // 32:9 全景视口逆映射
-    const dist = 6.25 * this.zoom;
+    const dist = (this.viewMode === 'preview' ? 7.35 : 6.45) * this.zoom;
     const halfH = Math.tan((46 * Math.PI) / 360) * dist;
     const singleAspect = this.viewMode === 'preview'
       ? (window.innerWidth * 0.5) / Math.max(1, window.innerHeight)
@@ -495,41 +658,35 @@ export class CarXmasEngine {
 
     let worldX = 2.42;
     if (this.viewMode === 'left') {
-      const u = (clientX / Math.max(1, window.innerWidth)) - 1.0; // -1..0
-      worldX = 2.42 + u * totalHalfW;
+      worldX = 2.42 + ((clientX / Math.max(1, window.innerWidth)) - 1.0) * totalHalfW;
     } else if (this.viewMode === 'right') {
-      const u = clientX / Math.max(1, window.innerWidth); // 0..+1
-      worldX = 2.42 + u * totalHalfW;
+      worldX = 2.42 + (clientX / Math.max(1, window.innerWidth)) * totalHalfW;
     } else {
       worldX = 2.42 + nx * totalHalfW;
     }
-    return [worldX, 0.32 + ny * halfH, 0.35];
+    return [worldX, 0.25 + ny * halfH, 0.25];
   }
 
   _updateCamera() {
     const fovRad = (46 * Math.PI) / 180;
     const near = 0.2;
-    const far = 40.0;
+    const far = 42.0;
     const top = Math.tan(fovRad * 0.5) * near;
     const bottom = -top;
 
     const isPanoramic = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
 
     if (!isPanoramic) {
-      // 单屏 / 双屏镜像同树模式
       const aspect = this.width / Math.max(1, this.height);
       const right = top * aspect;
       perspectiveOffCenter(this.projMat, -right, right, bottom, top, near, far);
 
       const dist = 7.05 * this.zoom;
       const ex = Math.sin(this.manualYaw) * Math.cos(this.manualPitch) * dist;
-      const ey = 0.46 + Math.sin(this.manualPitch) * dist;
+      const ey = 0.48 + Math.sin(this.manualPitch) * dist;
       const ez = Math.cos(this.manualYaw) * Math.cos(this.manualPitch) * dist;
-      this.lastEye = [ex, ey, ez];
-      this.lastWorldCenter = [0, 0.18, 0];
-      lookAt(this.viewMat, this.lastEye, this.lastWorldCenter, [0, 1, 0]);
+      lookAt(this.viewMat, [ex, ey, ez], [0, 0.20, 0], [0, 1, 0]);
     } else {
-      // 32:9 无畸变非对称视锥拼接：左屏 [-fullRight, 0]，右屏 [0, +fullRight]
       const singleScreenAspect = this.viewMode === 'preview'
         ? (this.width * 0.5) / Math.max(1, this.height)
         : this.width / Math.max(1, this.height);
@@ -540,63 +697,20 @@ export class CarXmasEngine {
       } else if (this.viewMode === 'right') {
         perspectiveOffCenter(this.projMat, 0.0, fullRight, bottom, top, near, far);
       } else {
-        // 单屏完整预览 32:9 双联屏画卷
         const previewAspect = this.width / Math.max(1, this.height);
         const pRight = top * previewAspect;
         perspectiveOffCenter(this.projMat, -pRight, pRight, bottom, top, near, far);
       }
 
       const centerX = 2.42;
-      const dist = (this.viewMode === 'preview' ? 7.35 : 6.25) * this.zoom;
+      const dist = (this.viewMode === 'preview' ? 7.35 : 6.45) * this.zoom;
       const ex = centerX + Math.sin(this.manualYaw) * 1.8;
-      const ey = 0.34 + Math.sin(this.manualPitch) * 2.2;
-      const ez = dist;
-      this.lastEye = [ex, ey, ez];
-      this.lastWorldCenter = [centerX, 0.24, 0];
-      lookAt(this.viewMat, this.lastEye, this.lastWorldCenter, [0, 1, 0]);
+      const ey = 0.44 + Math.sin(this.manualPitch) * 2.2;
+      lookAt(this.viewMat, [ex, ey, dist], [centerX, 0.22, 0], [0, 1, 0]);
     }
   }
 
-  _updateDeterministicCrossScreenComet(wallNowMs, dt) {
-    // 每 9 秒一趟从主驾左屏 (-3.8) 飞跃中缝进入副驾右屏 (+8.8) 的流金星鹿光迹
-    // 完全基于设备时钟 Date.now() 计算，主副驾即使离线也 100% 毫秒级无缝跨屏！
-    const cycleMs = 9000;
-    const phaseMs = wallNowMs % cycleMs;
-    if (phaseMs < 3600) {
-      const u = phaseMs / 3600; // 0 -> 1
-      const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
-      const xStart = isWide ? -3.6 : -3.4;
-      const xEnd = isWide ? 8.8 : 3.6;
-      const headX = xStart + (xEnd - xStart) * u;
-      const headY = 1.55 + Math.sin(u * Math.PI) * 0.72 + Math.sin(u * 12.0) * 0.06;
-      const headZ = -0.35 + Math.cos(u * Math.PI * 1.5) * 0.45;
-
-      // 产生彗星头部与拖尾流金星尘
-      const sc = this.targetTheme.starColor;
-      for (let k = 0; k < 3; k++) {
-        if (this.fxParticles.length >= this.maxFx - 5) this.fxParticles.shift();
-        this.fxParticles.push({
-          kind: 'spark',
-          x: headX - k * 0.06 + (Math.random() - 0.5) * 0.05,
-          y: headY + (Math.random() - 0.5) * 0.05,
-          z: headZ + (Math.random() - 0.5) * 0.05,
-          vx: -0.65 - Math.random() * 0.5,
-          vy: (Math.random() - 0.5) * 0.35,
-          vz: (Math.random() - 0.5) * 0.25,
-          size: k === 0 ? 3.2 : 1.45 + Math.random() * 1.0,
-          r: sc[0] * 1.4,
-          g: sc[1] * 1.35,
-          b: sc[2] * 1.25,
-          age: 0,
-          life: 0.55 + Math.random() * 0.45,
-        });
-      }
-    }
-    void dt;
-  }
-
-  _updateFx(dt, wallNowMs) {
-    // 执行定时烟花秀队列
+  _updateFxAndLines(dt, wallNowMs, spinAngle, cyberWeight) {
     if (this.showQueue.length > 0) {
       this.showQueue = this.showQueue.filter((item) => {
         if (wallNowMs >= item.at) {
@@ -607,54 +721,193 @@ export class CarXmasEngine {
       });
     }
 
-    this._updateDeterministicCrossScreenComet(wallNowMs, dt);
+    let lineVertCursor = 0;
+    const pushLineSeg = (x1, y1, z1, r1, g1, b1, a1, x2, y2, z2, r2, g2, b2, a2) => {
+      if (lineVertCursor + 2 > this.maxLineVerts) return;
+      let p = lineVertCursor * 3;
+      let c = lineVertCursor * 4;
+      this.linePosBuf[p] = x1; this.linePosBuf[p + 1] = y1; this.linePosBuf[p + 2] = z1;
+      this.lineColBuf[c] = r1; this.lineColBuf[c + 1] = g1; this.lineColBuf[c + 2] = b1; this.lineColBuf[c + 3] = a1;
 
-    let writeCount = 0;
-    for (let i = this.fxParticles.length - 1; i >= 0; i--) {
-      const p = this.fxParticles[i];
+      p += 3; c += 4;
+      this.linePosBuf[p] = x2; this.linePosBuf[p + 1] = y2; this.linePosBuf[p + 2] = z2;
+      this.lineColBuf[c] = r2; this.lineColBuf[c + 1] = g2; this.lineColBuf[c + 2] = b2; this.lineColBuf[c + 3] = a2;
+      lineVertCursor += 2;
+    };
+
+    // 1) 若处于「03 · 全息晶塔」模式（或过渡中），写入旋转发光多面体激光线框！
+    if (cyberWeight > 0.01 && this.scatterValue < 0.85) {
+      const ca = Math.cos(spinAngle), sa = Math.sin(spinAngle);
+      const pal0 = this.currentTheme.palette[0];
+      const pal1 = this.currentTheme.palette[1];
+      const alphaBase = cyberWeight * (1.0 - this.scatterValue) * this.introProgress * 0.42;
+      const arr = this.cyberBaseLines;
+      for (let i = 0; i < arr.length; i += 8) {
+        const x1 = arr[i] * ca - arr[i + 2] * sa;
+        const y1 = arr[i + 1];
+        const z1 = arr[i] * sa + arr[i + 2] * ca;
+        const w1 = arr[i + 3];
+
+        const x2 = arr[i + 4] * ca - arr[i + 6] * sa;
+        const y2 = arr[i + 5];
+        const z2 = arr[i + 4] * sa + arr[i + 6] * ca;
+
+        const col = w1 > 1.0 ? pal1 : pal0;
+        const a = alphaBase * w1;
+        pushLineSeg(x1, y1, z1, col[0], col[1], col[2], a, x2, y2, z2, col[0], col[1], col[2], a);
+      }
+    }
+
+    // 2) 确定性跨屏流星光梭（每 8.5 秒横穿主副驾双联屏，带丝滑长流光尾巴！）
+    const cycleMs = 8500;
+    const phaseMs = wallNowMs % cycleMs;
+    if (phaseMs < 2800) {
+      const u = phaseMs / 2800;
+      const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
+      const xStart = isWide ? -3.8 : -3.5;
+      const xEnd = isWide ? 9.0 : 3.7;
+      const sc = this.currentTheme.starColor;
+      const segs = 10;
+      for (let s = 0; s < segs; s++) {
+        const u0 = Math.max(0, u - s * 0.016);
+        const u1 = Math.max(0, u - (s + 1) * 0.016);
+        const x0 = xStart + (xEnd - xStart) * u0;
+        const y0 = 1.65 + Math.sin(u0 * Math.PI) * 0.68;
+        const z0 = -0.35;
+        const x1 = xStart + (xEnd - xStart) * u1;
+        const y1 = 1.65 + Math.sin(u1 * Math.PI) * 0.68;
+        const a0 = (1.0 - s / segs) * 0.95;
+        const a1 = (1.0 - (s + 1) / segs) * 0.95;
+        pushLineSeg(x0, y0, z0, sc[0] * 1.4, sc[1] * 1.3, sc[2], a0, x1, y1, z0, sc[0], sc[1], sc[2], a1);
+      }
+    }
+
+    // 3) 更新升空礼花火箭弹
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const rk = this.rockets[i];
+      rk.age += dt;
+      const u = Math.min(1.0, rk.age / rk.dur);
+      const ease = 1.0 - Math.pow(1.0 - u, 2.1); // 升空减速至最高点悬停爆裂
+      const wobble = Math.sin(u * 18.0 + rk.wobblePhase) * 0.06 * (1.0 - u);
+
+      rk.x = rk.sx + (rk.tx - rk.sx) * ease + wobble;
+      rk.y = rk.sy + (rk.ty - rk.sy) * ease;
+      rk.z = rk.sz;
+
+      rk.trail.unshift(rk.x, rk.y, rk.z);
+      rk.trail.length = 24;
+
+      for (let k = 0; k < 7; k++) {
+        const idx0 = k * 3, idx1 = (k + 1) * 3;
+        const a0 = (1.0 - k / 7) * 0.95;
+        const a1 = (1.0 - (k + 1) / 7) * 0.95;
+        pushLineSeg(
+          rk.trail[idx0], rk.trail[idx0 + 1], rk.trail[idx0 + 2], 4.5, 3.4, 1.6, a0,
+          rk.trail[idx1], rk.trail[idx1 + 1], rk.trail[idx1 + 2], 3.2, 1.6, 0.5, a1
+        );
+      }
+
+      if (rk.age >= rk.dur) {
+        this.detonateShell(rk.tx, rk.ty, rk.tz, rk.shellType, rk.scale);
+        this.rockets.splice(i, 1);
+      }
+    }
+
+    // 4) 更新爆炸后的金柳长拖尾流光丝 (Streamers)
+    let pointCursor = 0;
+    const writePoint = (x, y, z, size, r, g, b, a) => {
+      if (pointCursor >= this.maxFxPoints) return;
+      const o = pointCursor * 4;
+      this.fxPosSize[o] = x; this.fxPosSize[o + 1] = y; this.fxPosSize[o + 2] = z; this.fxPosSize[o + 3] = size;
+      this.fxColAlpha[o] = r; this.fxColAlpha[o + 1] = g; this.fxColAlpha[o + 2] = b; this.fxColAlpha[o + 3] = a;
+      pointCursor++;
+    };
+
+    for (let i = this.streamers.length - 1; i >= 0; i--) {
+      const s = this.streamers[i];
+      s.age += dt;
+      if (s.age >= s.life) {
+        this.streamers.splice(i, 1);
+        continue;
+      }
+
+      const damp = Math.exp(-s.drag * dt);
+      s.vx *= damp;
+      s.vz *= damp;
+      s.vy = s.vy * damp - s.gravity * dt;
+
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+
+      s.trailAcc += dt;
+      if (s.trailAcc >= 0.018) {
+        s.trailAcc = 0;
+        s.trail.unshift(s.x, s.y, s.z);
+        s.trail.length = 24;
+      } else {
+        s.trail[0] = s.x; s.trail[1] = s.y; s.trail[2] = s.z;
+      }
+
+      const lifeLeft = 1.0 - s.age / s.life;
+      const fade = Math.pow(lifeLeft, 1.25);
+
+      // 绘制 7 节丝滑弯曲渐变长尾线！
+      for (let k = 0; k < 7; k++) {
+        const i0 = k * 3, i1 = (k + 1) * 3;
+        const w0 = (1.0 - k / 7) * fade;
+        const w1 = (1.0 - (k + 1) / 7) * fade;
+        // 头部炽白金 -> 尾部深琥珀红金渐变
+        const cool0 = 1.0 - k * 0.08;
+        const cool1 = 1.0 - (k + 1) * 0.08;
+        pushLineSeg(
+          s.trail[i0], s.trail[i0 + 1], s.trail[i0 + 2], s.r, s.g * cool0, s.b * cool0 * 0.85, w0,
+          s.trail[i1], s.trail[i1 + 1], s.trail[i1 + 2], s.r * 0.85, s.g * cool1 * 0.75, s.b * 0.5, w1
+        );
+      }
+
+      // 丝带尖端晶亮星核 + 尾段高频银色闪烁星 (Strobe Crackle!)
+      const isStrobePhase = s.strobeEnd && s.age > s.life * 0.52;
+      if (isStrobePhase) {
+        const blink = Math.sin(s.age * 46.0 + i * 3.7) > 0.35 ? 1.0 : 0.08;
+        writePoint(s.x, s.y, s.z, 2.25 * blink, 4.8, 4.7, 4.5, fade * blink);
+      } else {
+        writePoint(s.x, s.y, s.z, 1.65, s.r * 1.25, s.g * 1.2, s.b * 1.15, fade);
+      }
+    }
+
+    // 5) 更新爆心闪光核与高清双层文字礼花点
+    for (let i = this.fxPoints.length - 1; i >= 0; i--) {
+      const p = this.fxPoints[i];
       p.age += dt;
       if (p.age >= p.life) {
-        this.fxParticles.splice(i, 1);
+        this.fxPoints.splice(i, 1);
         continue;
       }
       const t = p.age / p.life;
 
-      if (p.kind === 'glyph') {
-        const ease = 1.0 - Math.pow(1.0 - Math.min(1.0, p.age * 2.8), 3.0);
-        p.x += (p.tx - p.x) * Math.min(1.0, dt * 8.5 + ease * 0.25);
-        p.y += (p.ty - p.y) * Math.min(1.0, dt * 8.5 + ease * 0.25);
-        p.z += (p.tz - p.z) * Math.min(1.0, dt * 8.5);
-        if (t > 0.72) {
-          p.y -= dt * 0.35 * ((t - 0.72) / 0.28);
+      if (p.kind === 'flash') {
+        const a = Math.pow(1.0 - t, 2.2);
+        writePoint(p.x, p.y, p.z, p.size * (0.6 + t * 0.9), p.r, p.g, p.b, a);
+      } else if (p.kind === 'glyph') {
+        const snap = Math.min(1.0, dt * 11.5);
+        p.x += (p.tx - p.x) * snap;
+        p.y += (p.ty - p.y) * snap;
+        p.z += (p.tz - p.z) * snap;
+
+        // 后期文字笔画底部化作金色火星微垂飘落
+        if (p.age > p.dripDelay) {
+          p.ty -= dt * 0.28;
+          p.tx += Math.sin(p.age * 3.0 + p.phase) * dt * 0.08;
         }
-      } else {
-        p.vy -= 1.45 * dt; // 柔和重力抛物线
-        p.vx *= (1.0 - 0.85 * dt);
-        p.vz *= (1.0 - 0.85 * dt);
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.z += p.vz * dt;
-      }
-
-      if (writeCount < this.maxFx) {
-        const alpha = p.kind === 'glyph'
-          ? Math.sin(Math.min(1.0, t * 5.0) * Math.PI * 0.5) * (1.0 - Math.pow(Math.max(0, (t - 0.55) / 0.45), 2.0))
-          : Math.pow(1.0 - t, 1.55);
-
-        const o = writeCount * 4;
-        this.fxPosSize[o] = p.x;
-        this.fxPosSize[o + 1] = p.y;
-        this.fxPosSize[o + 2] = p.z;
-        this.fxPosSize[o + 3] = p.size * (p.kind === 'glyph' ? 1.0 : (1.0 - t * 0.35));
-
-        this.fxColAlpha[o] = p.r;
-        this.fxColAlpha[o + 1] = p.g;
-        this.fxColAlpha[o + 2] = p.b;
-        this.fxColAlpha[o + 3] = Math.max(0, alpha);
-        writeCount++;
+        const shimmer = 0.82 + 0.28 * Math.sin(p.age * 9.0 + p.phase);
+        const alpha = Math.sin(Math.min(1.0, t * 6.0) * Math.PI * 0.5) * (1.0 - Math.pow(Math.max(0, (t - 0.58) / 0.42), 1.8));
+        writePoint(p.x, p.y, p.z, p.size * shimmer, p.r * shimmer, p.g * shimmer, p.b * shimmer, Math.max(0, alpha));
       }
     }
-    this.activeFxCount = writeCount;
+
+    this.activeLineVerts = lineVertCursor;
+    this.activeFxPoints = pointCursor;
   }
 
   _lerpColors(dt) {
@@ -673,10 +926,8 @@ export class CarXmasEngine {
   render(dt, audioPulse = 0) {
     const gl = this.gl;
     const wallNow = Date.now();
-    // 使用确定性系统时间秒数（模 86400 保持 float32 高精度且主副驾绝对同相！）
-    const wallSec = ((wallNow % 86400000) / 1000.0);
+    const wallSec = (wallNow % 86400000) / 1000.0;
 
-    // 帧率巡航监控
     this.fpsFrames++;
     const nowPerf = performance.now();
     if (nowPerf - this.fpsLastCheck >= 1500) {
@@ -690,31 +941,38 @@ export class CarXmasEngine {
       this.callbacks.onFps?.(this.currentFps, this.width, this.height);
     }
 
-    // 状态推进
-    this.introProgress = Math.min(1.0, (wallNow - this.introStartWall) / 2600.0);
+    this.introProgress = Math.min(1.0, (wallNow - this.introStartWall) / 2400.0);
     if (this.morphProgress < 1.0) {
-      this.morphProgress = Math.min(1.0, this.morphProgress + dt * 1.15);
+      this.morphProgress = Math.min(1.0, this.morphProgress + dt * 1.25);
     }
     this.scatterValue += (this.scatterTarget - this.scatterValue) * Math.min(1.0, dt * 3.2);
-    this._lerpColors(dt);
-    this._updateCamera();
-    this._updateFx(dt, wallNow);
+
+    const m = this.morphProgress;
+    const idA = SHAPES[this.shapeIdxA].id;
+    const idB = SHAPES[this.shapeIdxB].id;
+    const weightOf = (targetId) => (idA === targetId ? 1 - m : 0) + (idB === targetId ? m : 0);
+
+    const forestMode = weightOf('forest');
+    const cyberMode = weightOf('cyber');
+    const heartMode = weightOf('heart');
 
     const spinAngle = this.autoRotate ? wallSec * 0.26 : 0.0;
     const isPanoramic = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
-    const isHeartA = SHAPES[this.shapeIdxA].id === 'heartTree' ? 1.0 : 0.0;
-    const isHeartB = SHAPES[this.shapeIdxB].id === 'heartTree' ? 1.0 : 0.0;
-    const heartMode = isHeartA * (1.0 - this.morphProgress) + isHeartB * this.morphProgress;
 
-    // ========== PASS 1: 渲染 HDR 3D 粒子场景 -> sceneFbo ==========
+    this._lerpColors(dt);
+    this._updateCamera();
+    this._updateFxAndLines(dt, wallNow, spinAngle, cyberMode);
+
+    // ========== PASS 1: HDR 场景渲染 ==========
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFbo.fbo);
     gl.viewport(0, 0, this.sceneFbo.w, this.sceneFbo.h);
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE); // 纯正 HDR 光子叠加混合
+    gl.blendFunc(gl.ONE, gl.ONE);
 
+    // 1A) 渲染主雕塑粒子
     gl.useProgram(this.progTree);
     gl.bindVertexArray(this.treeVao);
 
@@ -722,7 +980,7 @@ export class CarXmasEngine {
     gl.uniformMatrix4fv(u('u_proj'), false, this.projMat);
     gl.uniformMatrix4fv(u('u_view'), false, this.viewMat);
     gl.uniform1f(u('u_time'), wallSec);
-    gl.uniform1f(u('u_morph'), this.morphProgress);
+    gl.uniform1f(u('u_morph'), m);
     gl.uniform1f(u('u_scatter'), this.scatterValue);
     gl.uniform1f(u('u_intro'), this.introProgress);
     gl.uniform1f(u('u_spinAngle'), spinAngle);
@@ -730,6 +988,8 @@ export class CarXmasEngine {
     gl.uniform1f(u('u_viewportH'), this.sceneFbo.h);
     gl.uniform1f(u('u_audioPulse'), audioPulse);
     gl.uniform1f(u('u_showRightExt'), isPanoramic ? 1.0 : 0.0);
+    gl.uniform1f(u('u_forestMode'), forestMode);
+    gl.uniform1f(u('u_cyberMode'), cyberMode);
     gl.uniform1f(u('u_heartMode'), heartMode);
 
     gl.uniform3fv(u('u_pal0'), this.currentTheme.palette[0]);
@@ -740,34 +1000,50 @@ export class CarXmasEngine {
     gl.uniform3fv(u('u_starColor'), this.currentTheme.starColor);
     gl.uniform3fv(u('u_ringColor'), this.currentTheme.ringColor);
 
-    const drawCount = isPanoramic ? this.totalParticles : 55000;
+    const drawCount = isPanoramic ? this.totalParticles : 52000;
     gl.drawArrays(gl.POINTS, 0, Math.floor(drawCount * this.quality.activeRatio));
 
-    // 渲染动态烟花与跨屏星鹿粒子
-    if (this.activeFxCount > 0) {
+    // 1B) 渲染电影级流光礼花长拖尾 & 全息几何线框 (gl.LINES)
+    if (this.activeLineVerts > 0) {
+      gl.useProgram(this.progLine);
+      gl.bindVertexArray(this.lineVao);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bufLinePos);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.linePosBuf.subarray(0, this.activeLineVerts * 3));
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.bufLineCol);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.lineColBuf.subarray(0, this.activeLineVerts * 4));
+
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.progLine, 'u_proj'), false, this.projMat);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.progLine, 'u_view'), false, this.viewMat);
+
+      gl.drawArrays(gl.LINES, 0, this.activeLineVerts);
+    }
+
+    // 1C) 渲染礼花爆心闪光、银星频闪与高清双层文字粒子
+    if (this.activeFxPoints > 0) {
       gl.useProgram(this.progFx);
       gl.bindVertexArray(this.fxVao);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bufFxPos);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.fxPosSize.subarray(0, this.activeFxCount * 4));
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.fxPosSize.subarray(0, this.activeFxPoints * 4));
 
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bufFxCol);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.fxColAlpha.subarray(0, this.activeFxCount * 4));
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.fxColAlpha.subarray(0, this.activeFxPoints * 4));
 
       gl.uniformMatrix4fv(gl.getUniformLocation(this.progFx, 'u_proj'), false, this.projMat);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.progFx, 'u_view'), false, this.viewMat);
       gl.uniform1f(gl.getUniformLocation(this.progFx, 'u_viewportH'), this.sceneFbo.h);
       gl.uniform1f(gl.getUniformLocation(this.progFx, 'u_dpr'), this.dpr);
 
-      gl.drawArrays(gl.POINTS, 0, this.activeFxCount);
+      gl.drawArrays(gl.POINTS, 0, this.activeFxPoints);
     }
 
     gl.disable(gl.BLEND);
 
-    // ========== PASS 2: HDR Bloom 提取与 Dual-Kawase 模糊 ==========
+    // ========== PASS 2: HDR Dual-Kawase Bloom ==========
     gl.bindVertexArray(this.quadVao);
 
-    // 2a. Prefilter -> bloomA
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA.fbo);
     gl.viewport(0, 0, this.bloomA.w, this.bloomA.h);
     gl.useProgram(this.progPrefilter);
@@ -777,7 +1053,6 @@ export class CarXmasEngine {
     gl.uniform2f(gl.getUniformLocation(this.progPrefilter, 'u_texelSize'), 1 / this.sceneFbo.w, 1 / this.sceneFbo.h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // 2b. Kawase 迭代模糊 (bloomA -> bloomB -> bloomA)
     gl.useProgram(this.progBlur);
     gl.uniform1i(gl.getUniformLocation(this.progBlur, 'u_tex'), 0);
     const tx = 1 / this.bloomA.w;
@@ -793,7 +1068,7 @@ export class CarXmasEngine {
     gl.uniform2f(gl.getUniformLocation(this.progBlur, 'u_offset'), tx * 3.2, ty * 3.2);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // ========== PASS 3: ACES 色调映射 + True #000000 OLED 纯黑合成 ==========
+    // ========== PASS 3: ACES 色调映射 + True #000000 OLED 纯黑输出 ==========
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     gl.useProgram(this.progComposite);
@@ -806,7 +1081,7 @@ export class CarXmasEngine {
     gl.bindTexture(gl.TEXTURE_2D, this.bloomA.tex);
     gl.uniform1i(gl.getUniformLocation(this.progComposite, 'u_bloom'), 1);
 
-    gl.uniform1f(gl.getUniformLocation(this.progComposite, 'u_bloomStrength'), 0.62 + audioPulse * 0.25);
+    gl.uniform1f(gl.getUniformLocation(this.progComposite, 'u_bloomStrength'), 0.68 + audioPulse * 0.25);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.bindVertexArray(null);

@@ -1,5 +1,5 @@
 /**
- * 3K OLED 车载双联屏星河圣诞树 - 主控制器
+ * 车载 3K OLED 双联屏光影装置 - Bento 座舱中控交互逻辑 (v2)
  */
 
 import { THEMES, SHAPES } from './presets.js';
@@ -18,126 +18,147 @@ function showToast(msg, duration = 2600) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
 }
 
-function getChristmasCountdownText() {
+function updateCockpitClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const clockEl = $('hud-clock');
+  if (clockEl) clockEl.textContent = `${hh}:${mm}`;
+}
+
+function getCountdownBadge() {
   const now = new Date();
   const yr = now.getMonth() === 11 && now.getDate() > 25 ? now.getFullYear() + 1 : now.getFullYear();
   const target = new Date(yr, 11, 25, 0, 0, 0);
   const diffDays = Math.ceil((target - now) / 86400000);
-  if (diffDays === 0 || (now.getMonth() === 11 && now.getDate() === 25)) return '🎄 Merry Christmas!';
-  if (diffDays > 0 && diffDays <= 30) return `🎄 距圣诞还有 ${diffDays} 天`;
-  return '❄️ 冬日星愿季';
+  if (diffDays === 0 || (now.getMonth() === 11 && now.getDate() === 25)) return 'DEC 25 · TODAY';
+  if (diffDays > 0 && diffDays <= 30) return `T-${diffDays} DAYS · DEC 25`;
+  return 'WINTER EDITION';
 }
 
 function main() {
   const canvas = $('gl-canvas');
   const cfg = loadConfig();
+  if (!SHAPES.some((s) => s.id === cfg.shape)) cfg.shape = SHAPES[0].id;
+  if (!THEMES.some((t) => t.id === cfg.theme)) cfg.theme = THEMES[0].id;
 
-  // URL 查询参数也支持直接指定屏幕角色 (?role=left / ?role=right / ?role=preview)
+  updateCockpitClock();
+  window.setInterval(updateCockpitClock, 15000);
+
   const urlQuery = new URLSearchParams(location.search);
   const initialRole = urlQuery.get('role') || 'single';
 
   const audio = new CockpitAudio(() => {
-    // 拍手声控触发烟花并跨屏广播
     triggerLocalAndRemoteFirework(false);
   });
 
   const engine = new CarXmasEngine(canvas, {
     onSfx: (type) => audio.playSfx(type),
-    onFps: (fps, w, h) => updateStatusPill(fps, w, h),
+    onFps: (fps, w, h) => updateTelemetry(fps, w, h),
   });
 
   const sync = new DualScreenSync((type, payload) => {
     if (type === 'peerStatus') {
-      updateStatusPill(engine.currentFps, engine.width, engine.height);
+      updateTelemetry(engine.currentFps, engine.width, engine.height);
     } else if (type === 'setShape') {
       cfg.shape = payload.shape;
+      if (payload.theme) {
+        cfg.theme = payload.theme;
+        engine.setTheme(cfg.theme);
+        applyThemeUI(cfg.theme);
+      }
       engine.setShape(cfg.shape);
-      refreshShapeButtons();
+      refreshShapeTiles();
     } else if (type === 'setTheme') {
       cfg.theme = payload.theme;
       applyThemeUI(cfg.theme);
       engine.setTheme(cfg.theme);
     } else if (type === 'setScatter') {
       const scattered = engine.toggleScatter(payload.val);
-      $('btn-scatter').textContent = scattered ? '🎄 聚合成树' : '🌌 星云散开';
+      $('scatter-title').textContent = scattered ? '凝结成景' : '星云解构';
     } else if (type === 'fireworkShow') {
       engine.triggerFireworkShow(payload.text || cfg.fireworkText, payload.at || Date.now());
     } else if (type === 'burst') {
-      engine.spawnBurst(payload.x, payload.y, payload.z || 0.25, 190);
-      audio.playSfx('spark');
+      engine.spawnBurst(payload.x, payload.y, payload.z || 0.2);
     } else if (type === 'updateConfig') {
       Object.assign(cfg, payload);
       applyTextConfigToDOM();
       engine.setTheme(cfg.theme);
       engine.setShape(cfg.shape);
       applyThemeUI(cfg.theme);
-      refreshShapeButtons();
+      refreshShapeTiles();
     }
   });
 
-  function updateStatusPill(fps = 60, w = engine.width, h = engine.height) {
+  function updateTelemetry(fps = 60, w = engine.width, h = engine.height) {
     const connected = sync.isPeerConnected();
-    const resLabel = `${w}×${h}`;
+    const res = `${w}×${h}`;
     if (engine.viewMode === 'left' || engine.viewMode === 'right') {
       $('sync-pill').textContent = connected
-        ? `🟢 双屏已实时同频 · ${resLabel} (${fps}fps)`
-        : `🕒 双屏时钟同步就绪 · ${resLabel} (${fps}fps)`;
+        ? `SYNC LINKED · ${res} · ${fps}FPS`
+        : `CLOCK SYNC · ${res} · ${fps}FPS`;
     } else if (engine.viewMode === 'preview') {
-      $('sync-pill').textContent = `🚘 32:9 双联屏拼接预览 · ${resLabel} (${fps}fps)`;
+      $('sync-pill').textContent = `32:9 COCKPIT · ${res} · ${fps}FPS`;
     } else {
-      $('sync-pill').textContent = `✦ OLED 纯黑渲染 · ${resLabel} (${fps}fps)`;
+      $('sync-pill').textContent = `OLED ${res} · ${fps}FPS`;
     }
   }
 
-  // 构建四大树形按钮
+  // 构建 2x2 四大奇境 Bento 方砖（切换奇境时自动联动该奇境专属代表光谱，视觉差异最大化！）
   const shapeGroup = $('shape-group');
   SHAPES.forEach((s) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'dock-btn';
-    btn.dataset.shape = s.id;
-    btn.textContent = s.name;
-    btn.addEventListener('click', () => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'sculpture-tile';
+    tile.dataset.shape = s.id;
+    tile.innerHTML = `<span class="tile-idx">${s.index} · SCENE</span><span class="tile-name">${s.name}</span>`;
+    tile.title = s.desc;
+    tile.addEventListener('click', () => {
       cfg.shape = s.id;
+      if (s.defaultTheme) {
+        cfg.theme = s.defaultTheme;
+        engine.setTheme(cfg.theme);
+        applyThemeUI(cfg.theme);
+      }
       engine.setShape(s.id);
-      refreshShapeButtons();
+      refreshShapeTiles();
       saveConfig(cfg);
-      sync.broadcast('setShape', { shape: s.id });
+      sync.broadcast('setShape', { shape: s.id, theme: cfg.theme });
+      showToast(`${s.index} ${s.name} — ${s.desc}`);
     });
-    shapeGroup.appendChild(btn);
+    shapeGroup.appendChild(tile);
   });
 
-  function refreshShapeButtons() {
-    shapeGroup.querySelectorAll('.dock-btn').forEach((b) => {
+  function refreshShapeTiles() {
+    shapeGroup.querySelectorAll('.sculpture-tile').forEach((b) => {
       b.classList.toggle('active', b.dataset.shape === cfg.shape);
     });
   }
 
-  // 构建五套主题色卡圆点
+  // 构建五道金属光谱长条带（替代圆点）
   const themeGroup = $('theme-group');
   THEMES.forEach((t) => {
-    const sw = document.createElement('button');
-    sw.type = 'button';
-    sw.className = 'swatch-btn';
-    sw.dataset.theme = t.id;
-    sw.title = t.name;
-    sw.style.background = t.swatch;
-    sw.addEventListener('click', () => {
+    const bar = document.createElement('button');
+    bar.type = 'button';
+    bar.className = 'spectrum-bar-btn';
+    bar.dataset.theme = t.id;
+    bar.title = `${t.code} ${t.name}`;
+    bar.innerHTML = `<span class="bar-fill" style="background:${t.barGradient}"></span>`;
+    bar.addEventListener('click', () => {
       cfg.theme = t.id;
       engine.setTheme(t.id);
       applyThemeUI(t.id);
       saveConfig(cfg);
       sync.broadcast('setTheme', { theme: t.id });
-      showToast(`已切换主题：${t.name}`);
+      showToast(`光谱切换：${t.name}`);
     });
-    themeGroup.appendChild(sw);
+    themeGroup.appendChild(bar);
   });
 
   function applyThemeUI(themeId) {
     const t = THEMES.find((x) => x.id === themeId) || THEMES[0];
     document.documentElement.style.setProperty('--accent', t.accent);
-    document.documentElement.style.setProperty('--text-glow', t.textGlow);
-    themeGroup.querySelectorAll('.swatch-btn').forEach((b) => {
+    themeGroup.querySelectorAll('.spectrum-bar-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.theme === t.id);
     });
   }
@@ -150,106 +171,112 @@ function main() {
     } else {
       badgeBtn.classList.add('hidden');
     }
-    $('hero-title').textContent = cfg.title || 'Merry Christmas';
+    $('hero-title').textContent = cfg.title || '星 河 入 座 舱';
     $('hero-subtitle').textContent = cfg.subtitle || '';
-    $('codriver-to').textContent = cfg.codriverTo || '致副驾专属';
+    $('codriver-to').textContent = cfg.codriverTo || 'CO-DRIVER · 副驾专属铭牌';
     $('codriver-note').textContent = cfg.codriverNote || '';
-    $('xmas-countdown').textContent = getChristmasCountdownText();
+    $('xmas-countdown').textContent = getCountdownBadge();
   }
 
   function applyViewMode(mode) {
     engine.setViewMode(mode);
     $('select-view-mode').value = mode;
 
-    // 副驾右屏隐藏主驾左上角重复大标题，展示副驾专属星愿卡，且自动静音防回声
     const isRight = mode === 'right';
     const isPreview = mode === 'preview';
 
-    $('hero-header').classList.toggle('hidden', isRight);
+    $('hud-topbar').classList.toggle('hidden', isRight);
     $('codriver-card').classList.toggle('hidden', !(isRight || isPreview));
     $('preview-bezel').classList.toggle('hidden', !isPreview);
-    document.body.classList.toggle('has-codriver-card', isRight || isPreview);
 
     audio.setRoleMuted(isRight);
-    updateStatusPill(engine.currentFps, engine.width, engine.height);
+    updateTelemetry(engine.currentFps, engine.width, engine.height);
 
     if (mode === 'left') {
-      showToast('主驾左屏就绪：在副驾打开同一网址并选「副驾右屏」即可跨屏联动');
+      showToast('主驾左屏就绪：副驾打开同网址选「副驾右半幅」即刻组成 32:9 全景');
     } else if (mode === 'right') {
-      showToast('副驾右屏就绪：已自动静音避免双屏回声，画面与主驾实时同步');
+      showToast('副驾右屏就绪：已自动静音防回声，跨屏流星与礼花已锁定同步');
     } else if (mode === 'preview') {
-      showToast('32:9 双联屏拼接预览：模拟理想主驾+副驾双屏完整跨屏效果');
+      showToast('已切换 32:9 双联屏全景拼接预览');
     }
   }
 
-  // 初始化配置
+  // 折叠与展开左侧中控坞
+  const consoleEl = $('bento-console');
+  const expandBtn = $('btn-expand-console');
+  $('btn-collapse-console').addEventListener('click', () => {
+    consoleEl.classList.add('collapsed');
+    expandBtn.classList.remove('hidden');
+  });
+  expandBtn.addEventListener('click', () => {
+    consoleEl.classList.remove('collapsed');
+    expandBtn.classList.add('hidden');
+  });
+
+  // 初始化状态
   engine.setShape(cfg.shape);
   engine.setTheme(cfg.theme);
   applyThemeUI(cfg.theme);
-  refreshShapeButtons();
+  refreshShapeTiles();
   applyTextConfigToDOM();
   if (['single', 'left', 'right', 'mirror', 'preview'].includes(initialRole)) {
     applyViewMode(initialRole);
   }
 
-  // 控制栏按钮事件
   $('btn-scatter').addEventListener('click', () => {
     const scattered = engine.toggleScatter();
-    $('btn-scatter').textContent = scattered ? '🎄 聚合成树' : '🌌 星云散开';
+    $('scatter-title').textContent = scattered ? '凝结成景' : '星云解构';
     sync.broadcast('setScatter', { val: scattered ? 1.0 : 0.0 });
   });
 
-  function triggerLocalAndRemoteFirework(withCountdown = true) {
-    if (withCountdown) {
-      const startAt = Date.now() + 80;
+  function triggerLocalAndRemoteFirework(fullShow = true) {
+    if (fullShow) {
+      const startAt = Date.now() + 60;
       engine.triggerFireworkShow(cfg.fireworkText, startAt);
       sync.broadcast('fireworkShow', { text: cfg.fireworkText, at: startAt });
     } else {
       const isWide = ['left', 'right', 'preview'].includes(engine.viewMode);
-      const wx = (isWide ? 2.42 : 0) + (Math.random() - 0.5) * (isWide ? 4.5 : 2.2);
-      const wy = 0.8 + Math.random() * 1.1;
-      engine.spawnBurst(wx, wy, 0.25, 240);
-      audio.playSfx('firework');
-      sync.broadcast('burst', { x: wx, y: wy, z: 0.25 });
+      const wx = (isWide ? 2.42 : 0) + (Math.random() - 0.5) * (isWide ? 5.2 : 2.6);
+      const wy = 0.9 + Math.random() * 1.15;
+      engine.spawnBurst(wx, wy, 0.2);
+      sync.broadcast('burst', { x: wx, y: wy, z: 0.2 });
     }
   }
 
   $('btn-fireworks').addEventListener('click', () => triggerLocalAndRemoteFirework(true));
   $('btn-card-firework').addEventListener('click', () => triggerLocalAndRemoteFirework(true));
 
-  $('select-view-mode').addEventListener('change', (e) => {
-    applyViewMode(e.target.value);
-  });
+  $('select-view-mode').addEventListener('change', (e) => applyViewMode(e.target.value));
 
   $('btn-music').addEventListener('click', () => {
     const on = audio.toggleMusic();
     $('btn-music').classList.toggle('active', on);
-    if (on) showToast(`正在播放：${audio.getCurrentSongName()}`);
+    if (on) showToast(`八音盒播放中：${audio.getCurrentSongName()}`);
   });
 
   $('btn-next-song').addEventListener('click', () => {
     const name = audio.nextSong();
     $('btn-music').classList.add('active');
-    showToast(`切歌：${name}`);
+    showToast(`切换曲目：${name}`);
   });
 
   $('btn-clap').addEventListener('click', async () => {
     const res = await audio.toggleMicClap();
     $('btn-clap').classList.toggle('active', res.active);
-    showToast(res.msg, 3400);
+    showToast(res.msg, 3200);
   });
 
   $('btn-fullscreen').addEventListener('click', () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen?.().catch(() => {
-        showToast('请点击车机浏览器右上角自带的全屏图标进入沉浸全屏');
+        showToast('请点击车机浏览器右上角自带全屏图标进入沉浸显示');
       });
     } else {
       document.exitFullscreen?.();
     }
   });
 
-  // 纯净出片模式 & 7秒无操作自动隐身底部栏
+  // 纯净画幅与自动闲置隐身
   let pureMode = false;
   let idleTimer = null;
 
@@ -260,14 +287,14 @@ function main() {
       if ($('modal-backdrop').classList.contains('hidden')) {
         document.body.classList.add('ui-auto-idle');
       }
-    }, 7500);
+    }, 9000);
   }
 
   function setPureMode(on) {
     pureMode = on;
     document.body.classList.toggle('pure-shot-mode', pureMode);
     $('btn-wake-ui').classList.toggle('hidden', !pureMode);
-    if (pureMode) showToast('已进入纯净出片模式：按钮已全部隐身，轻点右下角可唤回');
+    if (pureMode) showToast('纯净画幅已开启：全部面板已隐身，适合实拍出片');
   }
 
   $('btn-pure-toggle').addEventListener('click', () => setPureMode(true));
@@ -280,7 +307,7 @@ function main() {
   window.addEventListener('pointerdown', resetIdleTimer, { passive: true });
   resetIdleTimer();
 
-  // 定制弹窗
+  // 铭文定制弹窗
   function openModal() {
     $('inp-badge').value = cfg.badge;
     $('inp-title').value = cfg.title;
@@ -297,10 +324,10 @@ function main() {
 
   function collectModalInputs() {
     cfg.badge = $('inp-badge').value.trim();
-    cfg.title = $('inp-title').value.trim() || 'Merry Christmas';
+    cfg.title = $('inp-title').value.trim() || '星 河 入 座 舱';
     cfg.subtitle = $('inp-subtitle').value.trim();
     cfg.fireworkText = $('inp-firework').value.trim() || '平安喜乐';
-    cfg.codriverTo = $('inp-codriver-to').value.trim() || '致副驾专属';
+    cfg.codriverTo = $('inp-codriver-to').value.trim() || 'CO-DRIVER · 副驾专属铭牌';
     cfg.codriverNote = $('inp-codriver-note').value.trim();
     applyTextConfigToDOM();
     const shareUrl = saveConfig(cfg);
@@ -319,9 +346,9 @@ function main() {
     const url = collectModalInputs();
     try {
       await navigator.clipboard.writeText(url);
-      showToast('专属配置链接已复制！可用理想 App 扫码直接发送到车机浏览器');
+      showToast('专属车机链接已复制，支持理想 App 扫码直接发送上车');
     } catch (_e) {
-      showToast('配置已写入当前浏览器地址栏，直接复制网址即可');
+      showToast('参数已更新至地址栏，直接复制网址即可');
     }
   });
 
@@ -331,13 +358,9 @@ function main() {
     triggerLocalAndRemoteFirework(true);
   });
 
-  // 画布触控 / 拖拽旋转 / 轻点指尖放烟花
+  // 画布拖拽运镜 + 轻点发射升空金柳礼花弹
   let dragging = false;
-  let downX = 0;
-  let downY = 0;
-  let lastX = 0;
-  let lastY = 0;
-  let movedDist = 0;
+  let downX = 0, downY = 0, lastX = 0, lastY = 0, movedDist = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
     dragging = true;
@@ -355,7 +378,7 @@ function main() {
     movedDist += Math.hypot(dx, dy);
 
     engine.manualYaw -= dx * 0.0045;
-    engine.manualPitch = Math.max(-0.38, Math.min(0.65, engine.manualPitch + dy * 0.0035));
+    engine.manualPitch = Math.max(-0.36, Math.min(0.62, engine.manualPitch + dy * 0.0035));
   });
 
   window.addEventListener('pointerup', (e) => {
@@ -363,8 +386,7 @@ function main() {
     dragging = false;
     if (movedDist < 10 && Math.hypot(e.clientX - downX, e.clientY - downY) < 10) {
       const [wx, wy, wz] = engine.screenToWorld(e.clientX, e.clientY);
-      engine.spawnBurst(wx, wy, wz, 210);
-      audio.playSfx('spark');
+      engine.spawnBurst(wx, wy, wz);
       sync.broadcast('burst', { x: wx, y: wy, z: wz });
     }
   });
@@ -374,7 +396,6 @@ function main() {
     engine.zoom = Math.max(0.58, Math.min(1.65, engine.zoom + e.deltaY * 0.0008));
   }, { passive: false });
 
-  // 键盘快捷键（方便电脑端调试录屏）
   window.addEventListener('keydown', (e) => {
     if (!$('modal-backdrop').classList.contains('hidden')) return;
     const k = e.key.toLowerCase();
@@ -389,7 +410,6 @@ function main() {
 
   window.addEventListener('resize', () => engine.resize());
 
-  // 主渲染循环
   let lastTime = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));

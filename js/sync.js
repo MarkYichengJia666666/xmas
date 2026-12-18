@@ -8,7 +8,7 @@
 
 const CHANNEL_NAME = 'li-car-xmas-3k-sync-v1';
 const STORAGE_EVT_KEY = 'li_car_xmas_evt_v1';
-const STORAGE_PREF_KEY = 'li_car_xmas_pref_v1';
+const STORAGE_PREF_KEY = 'li_car_xmas_pref_v2';
 
 export class DualScreenSync {
   constructor(onRemoteCommand) {
@@ -70,14 +70,14 @@ export class DualScreenSync {
 
 export function loadConfig() {
   const defaults = {
-    badge: '✦ Li L8 · 冬日温暖座舱',
-    title: 'Merry Christmas',
-    subtitle: '窗外京城风雪，窗内星河与你',
+    badge: 'LI AUTO L8 · COCKPIT EDITION',
+    title: '星 河 入 座 舱',
+    subtitle: '窗外京城风雪 · 窗内一方暖境',
     fireworkText: '平安喜乐',
-    codriverTo: '致副驾专属',
-    codriverNote: '愿每一个冬夜归途，都有暖风、热饮与漫天星光相伴。',
-    theme: 'emeraldGold',
-    shape: 'helix',
+    codriverTo: 'CO-DRIVER · 副驾专属铭牌',
+    codriverNote: '凛冬雪落长街，幸有一方温暖座舱，陪你奔赴每一程有光的归途。',
+    theme: 'starRingAmber',
+    shape: 'ribbon',
   };
 
   // 1. 先读本地上次保存的偏好
