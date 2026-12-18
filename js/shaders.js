@@ -23,9 +23,9 @@ uniform float u_audioPulse;
 uniform float u_showRightExt;
 
 // 四大场景专属物理修正权重 (0..1)
-uniform float u_forestMode; // 北欧雪林：暴风雪斜吹 + 地形不旋转
-uniform float u_cyberMode;  // 全息晶塔：粒子向上矩阵升腾 + 呼吸扫描波
-uniform float u_heartMode;  // 双心奇境：立体爱心树冠真实心跳律动
+uniform float u_forestMode; // 童话雪林：斜风雪 + 森林微风轻拂
+uniform float u_auroraMode; // 冰雪极光：背后巨幅北极光天幕柔波荡漾 + 绚丽蓝粉极光变色
+uniform float u_bowMode;    // 绯粉蝴蝶：巨型蝴蝶结与垂地长飘带始终优雅朝前轻摆 + 浮灯微升
 
 uniform vec3 u_pal0;
 uniform vec3 u_pal1;
@@ -72,40 +72,46 @@ void main() {
   float m = smoothstep(0.0, 1.0, u_morph);
   vec3 treePos = mix(a_posA, a_posB, m);
 
-  // 双心奇境：巨型 3D 爱心树冠双拍心跳律动
-  if (u_heartMode > 0.01 && kind < 1.5 && treePos.y > -0.15) {
-    float beat = 1.0 + u_heartMode * (0.055 * pow(max(0.0, sin(u_time * 3.6)), 3.0) + 0.025 * sin(u_time * 7.2));
-    vec3 hc = vec3(0.0, 1.02, 0.0);
-    treePos = hc + (treePos - hc) * beat;
-  }
+  // 判断是否为 03 背后远景的北极光天幕或树顶立式六角雪花冠
+  bool isAuroraCurtain = (u_auroraMode > 0.45) && (kind < 1.5) && (treePos.z < -1.72 || treePos.y > 2.18);
+  // 判断是否为 04 的巨型 3D 蝴蝶结与垂地双长飘带
+  bool isFrontBow = (u_bowMode > 0.45) && (kind > 0.5 && kind < 1.5) && (treePos.z > 0.14 || treePos.y > 1.78);
 
-  // 自转控制（雪林模式下三棵树和雪丘保持稳重微摆，不整体乱转）
+  // 自转与朝向美学控制
   if (kind < 1.5 || (kind > 2.5 && kind < 3.5)) {
-    float forestDamp = 1.0 - u_forestMode * 0.88;
-    float spin = u_spinAngle * forestDamp * (kind > 2.5 ? -0.35 : 1.0);
-    if (u_forestMode > 0.5) {
-      spin = sin(u_time * 0.35) * 0.12; // 雪林微风轻拂
+    if (isAuroraCurtain) {
+      // 极光绸缎在树后天际柔美起伏波动，不随树干生硬打转
+      treePos.y += sin(u_time * 1.15 + treePos.x * 1.35) * 0.12;
+      treePos.z += cos(u_time * 0.9 + treePos.x * 1.1) * 0.10;
+    } else if (isFrontBow) {
+      // 巨型立体蝴蝶结与垂地长飘带始终面向镜头，随微风俏皮轻摆 ±14 度并带丝绸波浪！
+      float sway = sin(u_time * 0.85) * 0.22;
+      treePos.xz = rot2(sway) * treePos.xz;
+      if (treePos.y < 2.0) {
+        float silkWave = sin(u_time * 2.2 - treePos.y * 2.1) * 0.065 * clamp((2.1 - treePos.y) * 0.4, 0.0, 1.0);
+        treePos.x += silkWave;
+        treePos.z += cos(u_time * 1.8 - treePos.y * 1.7) * 0.04;
+      }
+    } else {
+      float forestDamp = 1.0 - u_forestMode * 0.88;
+      float spin = u_spinAngle * forestDamp * (kind > 2.5 ? -0.35 : 1.0);
+      if (u_forestMode > 0.5) {
+        spin = sin(u_time * 0.35) * 0.12;
+      }
+      treePos.xz = rot2(spin) * treePos.xz;
     }
-    treePos.xz = rot2(spin) * treePos.xz;
   } else if (kind > 3.5) {
     treePos.y += sin(u_time * 0.9 + treePos.x * 0.8 + phase) * 0.06;
   }
 
-  // 大气粒子物理：普通飘雪 vs 北欧斜吹暴风雪 vs 赛博向上升腾矩阵数字粒子！
+  // 大气飘雪与少女心粉金花瓣轻舞
   if (kind > 1.5 && kind < 2.5) {
-    float speed = 0.34 + 0.26 * fract(phase * 1.37);
+    float speed = 0.28 + 0.22 * fract(phase * 1.37);
     float ySpan = 6.2;
-    if (u_cyberMode > 0.5) {
-      // 全息模式：向天际垂直升腾的量子数据流！
-      treePos.y = mod(treePos.y + u_time * (speed * 1.5) + 2.5, ySpan) - 2.5;
-      treePos.x += sin(u_time * 1.8 + phase) * 0.03;
-    } else {
-      // 飘雪 / 北欧斜风雪
-      treePos.y = mod(treePos.y - u_time * speed * (1.0 + u_forestMode * 0.85) + 2.5, ySpan) - 2.5;
-      float windX = u_forestMode * (u_time * 0.85);
-      treePos.x = mod(treePos.x + windX + sin(u_time * 0.6 + phase * 2.0) * 0.24 + 5.5, 15.5) - 5.5;
-      treePos.z += cos(u_time * 0.48 + phase * 1.7) * 0.18;
-    }
+    treePos.y = mod(treePos.y - u_time * speed * (1.0 + u_forestMode * 0.75) + 2.5, ySpan) - 2.5;
+    float windX = u_forestMode * (u_time * 0.78);
+    treePos.x = mod(treePos.x + windX + sin(u_time * 0.65 + phase * 2.0) * (0.24 + u_bowMode * 0.18) + 5.5, 15.5) - 5.5;
+    treePos.z += cos(u_time * 0.48 + phase * 1.7) * 0.18;
   }
 
   // 星云散开涡旋
@@ -123,33 +129,32 @@ void main() {
     pos.y = mix(-1.85, pos.y, reveal);
   }
 
-  float twinkle = 0.74 + 0.26 * sin(u_time * (2.3 + fract(phase) * 2.5) + phase * 3.0);
-  // 全息晶塔垂直激光扫描高亮波
-  float cyberScan = 1.0;
-  if (u_cyberMode > 0.05 && kind < 1.5) {
-    float scanY = mod(u_time * 1.65, 5.2) - 2.1;
-    cyberScan = 1.0 + u_cyberMode * 0.95 * exp(-abs(pos.y - scanY) * 5.5);
-  }
-
+  float twinkle = 0.76 + 0.24 * sin(u_time * (2.3 + fract(phase) * 2.5) + phase * 3.0);
   float pulseBoost = 1.0 + u_audioPulse * 0.36;
   float ringWave = 1.0;
   if (role > 5.5) {
     float sweep = sin(atan(pos.z, pos.x) * 2.0 - u_time * 2.2) * 0.5 + 0.5;
-    ringWave = 0.8 + 0.55 * pow(sweep, 3.0);
+    ringWave = 0.82 + 0.55 * pow(sweep, 3.0);
   }
 
   vec4 mvPos = u_view * vec4(pos, 1.0);
   gl_Position = u_proj * mvPos;
 
   float dist = max(0.8, -mvPos.z);
-  float perspectiveScale = (u_viewportH * 0.0052) / dist;
+  float perspectiveScale = (u_viewportH * 0.0053) / dist;
   float finalSize = baseSize * perspectiveScale * (0.88 + 0.26 * twinkle) * pulseBoost;
   if (kind < 1.5) finalSize *= mix(0.2, 1.0, reveal);
 
   float maxPt = (kind > 1.5 && kind < 2.5) ? (13.0 * u_dpr) : (34.0 * u_dpr);
   gl_PointSize = clamp(finalSize, 1.0, maxPt);
 
-  vec3 col = getRoleColor(role) * twinkle * ringWave * cyberScan * pulseBoost;
+  vec3 baseCol = getRoleColor(role);
+  // 03 冰雪极光的天幕极光自动流淌出梦幻的蒂芙尼冰蓝 <-> 极光粉紫渐变！
+  if (isAuroraCurtain && pos.y < 2.25) {
+    float hueWave = sin(pos.x * 0.85 + u_time * 0.95) * 0.5 + 0.5;
+    baseCol = mix(u_pal0, u_pal3, hueWave) * 1.18;
+  }
+  vec3 col = baseCol * twinkle * ringWave * pulseBoost;
   float flash = pow(max(0.0, sin(u_time * 3.8 + phase * 7.1)), 15.0);
   col += vec3(1.15, 1.1, 1.0) * flash * (kind > 0.5 && kind < 1.5 ? 1.5 : 0.4);
 

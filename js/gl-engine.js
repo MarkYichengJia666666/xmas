@@ -7,7 +7,7 @@ import {
   SHAPES,
   QUALITY_LEVELS,
   buildParticleBuffers,
-  buildCyberWireframeLines,
+  buildElsaSnowflakeLaceLines,
   rasterizeTextToPoints,
 } from './presets.js';
 import {
@@ -145,7 +145,7 @@ export class CarXmasEngine {
     this.rockets = [];   // 升空礼花弹
     this.showQueue = [];
 
-    this.cyberBaseLines = buildCyberWireframeLines();
+    this.elsaSnowflakeLines = buildElsaSnowflakeLaceLines();
 
     this.fpsFrames = 0;
     this.fpsLastCheck = performance.now();
@@ -192,8 +192,8 @@ export class CarXmasEngine {
     this.shapeBuffers = [
       makeBuf(data.posRibbon),
       makeBuf(data.posForest),
-      makeBuf(data.posCyber),
-      makeBuf(data.posHeart),
+      makeBuf(data.posAurora),
+      makeBuf(data.posPinkBow),
     ];
     this.bufNebula = makeBuf(data.posNebula);
     this.bufMeta = makeBuf(data.meta);
@@ -735,13 +735,14 @@ export class CarXmasEngine {
       lineVertCursor += 2;
     };
 
-    // 1) 若处于「03 · 全息晶塔」模式（或过渡中），写入旋转发光多面体激光线框！
+    // 1) 若处于「03 · 冰雪极光」模式，在树底旋转绘制精致的迪士尼艾莎六角冰晶雪花蕾丝法阵！
     if (cyberWeight > 0.01 && this.scatterValue < 0.85) {
-      const ca = Math.cos(spinAngle), sa = Math.sin(spinAngle);
+      const laceSpin = -spinAngle * 0.55;
+      const ca = Math.cos(laceSpin), sa = Math.sin(laceSpin);
       const pal0 = this.currentTheme.palette[0];
-      const pal1 = this.currentTheme.palette[1];
-      const alphaBase = cyberWeight * (1.0 - this.scatterValue) * this.introProgress * 0.42;
-      const arr = this.cyberBaseLines;
+      const pal4 = this.currentTheme.palette[4];
+      const alphaBase = cyberWeight * (1.0 - this.scatterValue) * this.introProgress * 0.58;
+      const arr = this.elsaSnowflakeLines;
       for (let i = 0; i < arr.length; i += 8) {
         const x1 = arr[i] * ca - arr[i + 2] * sa;
         const y1 = arr[i + 1];
@@ -752,7 +753,7 @@ export class CarXmasEngine {
         const y2 = arr[i + 5];
         const z2 = arr[i + 4] * sa + arr[i + 6] * ca;
 
-        const col = w1 > 1.0 ? pal1 : pal0;
+        const col = w1 > 1.1 ? pal4 : pal0;
         const a = alphaBase * w1;
         pushLineSeg(x1, y1, z1, col[0], col[1], col[2], a, x2, y2, z2, col[0], col[1], col[2], a);
       }
@@ -953,15 +954,15 @@ export class CarXmasEngine {
     const weightOf = (targetId) => (idA === targetId ? 1 - m : 0) + (idB === targetId ? m : 0);
 
     const forestMode = weightOf('forest');
-    const cyberMode = weightOf('cyber');
-    const heartMode = weightOf('heart');
+    const auroraMode = weightOf('aurora');
+    const bowMode = weightOf('pinkBow');
 
     const spinAngle = this.autoRotate ? wallSec * 0.26 : 0.0;
     const isPanoramic = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
 
     this._lerpColors(dt);
     this._updateCamera();
-    this._updateFxAndLines(dt, wallNow, spinAngle, cyberMode);
+    this._updateFxAndLines(dt, wallNow, spinAngle, auroraMode);
 
     // ========== PASS 1: HDR 场景渲染 ==========
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFbo.fbo);
@@ -989,8 +990,8 @@ export class CarXmasEngine {
     gl.uniform1f(u('u_audioPulse'), audioPulse);
     gl.uniform1f(u('u_showRightExt'), isPanoramic ? 1.0 : 0.0);
     gl.uniform1f(u('u_forestMode'), forestMode);
-    gl.uniform1f(u('u_cyberMode'), cyberMode);
-    gl.uniform1f(u('u_heartMode'), heartMode);
+    gl.uniform1f(u('u_auroraMode'), auroraMode);
+    gl.uniform1f(u('u_bowMode'), bowMode);
 
     gl.uniform3fv(u('u_pal0'), this.currentTheme.palette[0]);
     gl.uniform3fv(u('u_pal1'), this.currentTheme.palette[1]);
