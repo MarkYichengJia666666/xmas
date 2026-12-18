@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>星环圣诞树 · 车载 3K OLED 双联屏特别版</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000'/%3E%3Cpath fill='%23ffd97d' d='M32 6L14 48h36L32 6zm0 44v8'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="车载 3K OLED 3D 星河圣诞树画布"></canvas>
+
+  <!-- 单屏预览双联屏时的模拟中控/副驾中缝参考线 -->
+  <div id="preview-bezel" class="preview-bezel hidden" aria-hidden="true">
+    <span class="bezel-tag left-tag">主驾 3K 中控屏 (左半幅)</span>
+    <div class="bezel-seam"></div>
+    <span class="bezel-tag right-tag">副驾 3K 娱乐屏 (右半幅 · 自动静音)</span>
+  </div>
+
+  <!-- 左上角座舱原生级悬浮标题区 -->
+  <header id="hero-header" class="hero-header">
+    <button id="btn-edit-quick" class="cockpit-badge" type="button" title="点击定制座舱标识与祝福语">
+      <span id="badge-text">✦ Li L8 · 冬日温暖座舱</span>
+    </button>
+    <h1 id="hero-title" class="hero-title">Merry Christmas</h1>
+    <p id="hero-subtitle" class="hero-subtitle">窗外京城风雪，窗内星河与你</p>
+  </header>
+
+  <!-- 副驾右屏专属悬浮星愿贺卡（仅在副驾右屏 / 双屏拼接预览时优雅浮现） -->
+  <aside id="codriver-card" class="codriver-card hidden" aria-label="副驾专属星愿卡">
+    <div class="card-top-row">
+      <span id="codriver-to" class="codriver-to">致副驾专属</span>
+      <span id="xmas-countdown" class="xmas-countdown">🎄 圣诞季</span>
+    </div>
+    <p id="codriver-note" class="codriver-note">愿每一个冬夜归途，都有暖风、热饮与漫天星光相伴。</p>
+    <div class="card-actions">
+      <button id="btn-card-firework" class="gold-pill-btn" type="button">🎆 点亮专属星愿烟花</button>
+    </div>
+  </aside>
+
+  <!-- 右上角状态胶囊与纯净模式唤醒按钮 -->
+  <div id="top-status-bar" class="top-status-bar">
+    <span id="sync-pill" class="status-pill">🕒 3K OLED 满血渲染</span>
+    <button id="btn-pure-toggle" class="icon-pill" type="button" title="隐藏全部界面用于拍照录视频 (H)">
+      纯净出片
+    </button>
+  </div>
+
+  <!-- 纯净隐藏态下的极微弱唤醒角标 -->
+  <button id="btn-wake-ui" class="wake-pill hidden" type="button" title="点击恢复控制栏">
+    ✦ 唤出控制舱
+  </button>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <!-- 车载大触控毛玻璃底部控制舱 -->
+  <nav id="cockpit-dock" class="cockpit-dock" aria-label="圣诞树座舱控制栏">
+    <!-- 1. 四大树形切换 -->
+    <div id="shape-group" class="dock-segment" role="group" aria-label="树形切换"></div>
+
+    <div class="dock-divider"></div>
+
+    <!-- 2. 形态散开 & 3-2-1 烟花大秀 -->
+    <div class="dock-segment">
+      <button id="btn-scatter" class="dock-btn" type="button">🌌 星云散开</button>
+      <button id="btn-fireworks" class="dock-btn highlight-btn" type="button">🎆 烟花秀</button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <!-- 3. 五套高定 HDR 主题色卡 -->
+    <div id="theme-group" class="dock-segment swatches-wrap" role="group" aria-label="主题色卡"></div>
+
+    <div class="dock-divider"></div>
+
+    <!-- 4. 双联屏角色切换 -->
+    <div class="dock-segment">
+      <select id="select-view-mode" class="dock-select" aria-label="双联屏显示模式">
+        <option value="single">🖥 独立单屏</option>
+        <option value="preview">🚘 双联屏拼接预览</option>
+        <option value="left">⬅️ 双屏 · 主驾左屏</option>
+        <option value="right">➡️ 双屏 · 副驾右屏</option>
+        <option value="mirror">🪞 双屏 · 同步双树</option>
+      </select>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <!-- 5. 音乐、声控、定制与全屏 -->
+    <div class="dock-segment">
+      <button id="btn-music" class="dock-btn" type="button" title="开关内置圣诞八音盒 (M)">🎵 音乐</button>
+      <button id="btn-next-song" class="dock-btn icon-only" type="button" title="切换下一首曲目 (N)">⏭</button>
+      <button id="btn-clap" class="dock-btn" type="button" title="开启拍手/声控绽放烟花">🎙️ 拍手</button>
+      <button id="btn-customize" class="dock-btn" type="button" title="定制专属祝福语与烟花文字">✍️ 定制</button>
+      <button id="btn-fullscreen" class="dock-btn" type="button" title="全屏沉浸显示 (F)">⛶ 全屏</button>
+    </div>
+  </nav>
+
+  <!-- 专属祝福与烟花文字定制弹窗 -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="modal-title">✍️ 定制专属座舱圣诞彩蛋</h2>
+        <button id="btn-modal-close" class="close-btn" type="button" aria-label="关闭">✕</button>
+      </div>
+      <p class="modal-tip">修改后会自动编码进网址，在手机配好后用理想 App 扫码推上车机即可免打字直达！</p>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>左上角座舱徽标（可填车型或纪念日，留空则隐藏）</span>
+          <input id="inp-badge" type="text" maxlength="26" placeholder="例如：✦ Li L8 · 冬日温暖座舱" />
+        </label>
+        <label class="field">
+          <span>主标题祝福语</span>
+          <input id="inp-title" type="text" maxlength="28" placeholder="Merry Christmas" />
+        </label>
+        <label class="field">
+          <span>副标题冬日诗句</span>
+          <input id="inp-subtitle" type="text" maxlength="40" placeholder="窗外京城风雪，窗内星河与你" />
+        </label>
+        <label class="field">
+          <span>🎆 3-2-1 粒子烟花绽放文字（强烈推荐填昵称或 4-8 字心愿）</span>
+          <input id="inp-firework" type="text" maxlength="14" placeholder="例如：平安喜乐 / 圣诞快乐" />
+        </label>
+        <label class="field">
+          <span>副驾右屏贺卡抬头</span>
+          <input id="inp-codriver-to" type="text" maxlength="18" placeholder="致副驾专属" />
+        </label>
+        <label class="field">
+          <span>副驾右屏贺卡正文</span>
+          <input id="inp-codriver-note" type="text" maxlength="60" placeholder="愿每一个冬夜归途，都有暖风、热饮与漫天星光相伴。" />
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-copy-link" class="secondary-btn" type="button">🔗 复制专属配置链接</button>
+        <button id="btn-save-fire" class="primary-btn" type="button">✨ 保存并立刻放一场烟花</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
