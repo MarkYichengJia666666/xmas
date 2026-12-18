@@ -131,10 +131,10 @@ function main() {
   });
 
   const FIREWORK_META = {
-    ribbon:  { short: '皇家金瀑垂柳', full: '👑 皇家金瀑垂柳 + 星环金冕' },
-    forest:  { short: '六角冰晶雪花', full: '❄️ 六角冰晶雪花 + 森林流萤' },
-    aurora:  { short: '艾莎扇射钻星', full: '💎 城堡五发扇射 + 八芒钻星' },
-    pinkBow: { short: '空中蝴蝶结双心', full: '🎀 空中立体蝴蝶结 + 双心花雨' },
+    ribbon:  { short: '皇家金瀑垂柳', dual: '主驾皇家金瀑 × 副驾粉金双心蝴蝶结', full: '👑 皇家金瀑垂柳 + 星环金冕' },
+    forest:  { short: '六角冰晶雪花', dual: '主驾六角雪花 × 副驾森林流萤双心', full: '❄️ 六角冰晶雪花 + 森林流萤' },
+    aurora:  { short: '艾莎扇射钻星', dual: '主驾八芒钻星 × 副驾极光双冕蝴蝶结', full: '💎 城堡五发扇射 + 八芒钻星' },
+    pinkBow: { short: '空中蝴蝶结双心', dual: '主驾香槟星环 × 副驾满屏蝴蝶结双心', full: '🎀 空中立体蝴蝶结 + 双心花雨' },
   };
 
   function syncScatterButtonUI(scattered) {
@@ -148,13 +148,20 @@ function main() {
     });
     const meta = FIREWORK_META[cfg.shape] || FIREWORK_META.ribbon;
     const fwWord = (cfg.fireworkText || '平安喜乐').slice(0, 8);
+    const isWide = ['left', 'right', 'preview'].includes(engine.viewMode);
     const badgeEl = $('fw-exclusive-badge');
-    if (badgeEl) badgeEl.textContent = `专属花型：${meta.full} +「${fwWord}」`;
+    if (badgeEl) {
+      badgeEl.textContent = isWide
+        ? `双屏分区：${meta.dual} +「${fwWord}」`
+        : `专属花型：${meta.full} +「${fwWord}」`;
+    }
     const singleSub = $('single-fw-sub');
-    if (singleSub) singleSub.textContent = `立放：${meta.short}`;
+    if (singleSub) singleSub.textContent = isWide ? '主副屏同时各放一发' : `立放：${meta.short}`;
     const guideText = $('touch-guide-text');
     if (guideText) {
-      guideText.textContent = `👆 轻点夜空任意处：指尖发射「${meta.short}」礼花 · 左右拖拽可 360° 环视`;
+      guideText.textContent = isWide
+        ? `👆 点左屏放主驾大气礼花 · 点右屏放副驾浪漫偏爱礼花（${meta.dual}）`
+        : `👆 轻点夜空任意处：指尖发射「${meta.short}」礼花 · 左右拖拽可 360° 环视`;
     }
   }
 
@@ -215,6 +222,7 @@ function main() {
 
     audio.setRoleMuted(isRight);
     updateTelemetry(engine.currentFps, engine.width, engine.height);
+    refreshShapeTiles();
 
     if (mode === 'left') {
       showToast('主驾左屏就绪：副驾打开同网址选「副驾右半幅」即刻组成 32:9 全景');
@@ -269,10 +277,22 @@ function main() {
       sync.broadcast('fireworkShow', { text: cfg.fireworkText, at: startAt });
     } else {
       const isWide = ['left', 'right', 'preview'].includes(engine.viewMode);
-      const wx = (isWide ? 2.42 : 0) + (Math.random() - 0.5) * (isWide ? 5.2 : 2.6);
-      const wy = 0.9 + Math.random() * 1.15;
-      engine.spawnBurst(wx, wy, 0.2);
-      sync.broadcast('burst', { x: wx, y: wy, z: 0.2 });
+      if (isWide) {
+        // 双屏模式下点“试放一发”或拍手时：主驾放一发宏大主礼花 + 副驾同步放一发浪漫偏爱礼花，左右对比立现！
+        const lx = -1.2 + Math.random() * 2.2;
+        const rx = 3.6 + Math.random() * 2.8;
+        const ly = 1.45 + Math.random() * 0.55;
+        const ry = 1.45 + Math.random() * 0.55;
+        engine.spawnBurst(lx, ly, 0.2);
+        engine.spawnBurst(rx, ry, 0.2);
+        sync.broadcast('burst', { x: lx, y: ly, z: 0.2 });
+        sync.broadcast('burst', { x: rx, y: ry, z: 0.2 });
+      } else {
+        const wx = (Math.random() - 0.5) * 2.6;
+        const wy = 0.9 + Math.random() * 1.15;
+        engine.spawnBurst(wx, wy, 0.2);
+        sync.broadcast('burst', { x: wx, y: wy, z: 0.2 });
+      }
     }
   }
 

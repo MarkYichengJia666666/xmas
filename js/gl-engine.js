@@ -618,18 +618,37 @@ export class CarXmasEngine {
 
   spawnBurst(wx, wy, wz = 0.2) {
     const shapeId = this.getCurrentShapeId();
-    const poolByShape = {
-      ribbon:  ['goldCascade', 'goldCascade', 'saturn'],
+    const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
+    const isCoDriverSide = isWide && wx >= 2.42;
+
+    // 双联屏模式下：主驾左屏放宏大守护型主礼花，副驾右屏放浪漫偏爱型礼花！
+    const driverPools = {
+      ribbon:  ['goldCascade'],
+      forest:  ['snowflake'],
+      aurora:  ['elsaDiamond'],
+      pinkBow: ['saturn', 'goldCascade'],
+    };
+    const codriverPools = {
+      ribbon:  ['doubleHeart', 'skyBow'],
+      forest:  ['fireflyBerry', 'doubleHeart'],
+      aurora:  ['auroraCrown', 'skyBow'],
+      pinkBow: ['skyBow', 'doubleHeart'],
+    };
+    const singlePools = {
+      ribbon:  ['goldCascade', 'saturn'],
       forest:  ['snowflake', 'fireflyBerry'],
       aurora:  ['elsaDiamond', 'auroraCrown'],
       pinkBow: ['skyBow', 'doubleHeart'],
     };
-    const pool = poolByShape[shapeId] || poolByShape.ribbon;
+
+    const table = !isWide ? singlePools : (isCoDriverSide ? codriverPools : driverPools);
+    const pool = table[shapeId] || singlePools.ribbon;
     const pick = pool[Math.floor(Math.random() * pool.length)];
+
     if (wy > -0.6) {
-      this.launchMortar(wx, wy, wz, pick, 0.86);
+      this.launchMortar(wx, wy, wz, pick, 0.88);
     } else {
-      this.detonateShell(wx, wy, wz, pick, 0.82);
+      this.detonateShell(wx, wy, wz, pick, 0.84);
     }
   }
 
@@ -696,7 +715,9 @@ export class CarXmasEngine {
   }
 
   /**
-   * 四大树种各自专属的定制礼花盛典编排
+   * 四大树种专属礼花盛典编排（双屏模式下主驾左屏与副驾右屏采用截然不同的分屏花型对照！）
+   * 主驾左屏：宏大仪式守护花型（皇家金瀑 / 六角冰晶雪花 / 八芒钻星 / 香槟金环）
+   * 副驾右屏：浪漫少女心偏爱花型（立体丝绸蝴蝶结 / 双层粉金套心 / 盘旋森林萤火 / 极光紫双冕 + 定制专属大字）
    */
   triggerFireworkShow(blessingText = '平安喜乐', startAtWall = Date.now()) {
     const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
@@ -704,62 +725,111 @@ export class CarXmasEngine {
     const shapeId = this.getCurrentShapeId();
 
     if (shapeId === 'aurora') {
-      // [03 冰雪极光] 迪士尼城堡孔雀开屏 5 发扇形齐射 (\ \ | / /) + 艾莎八芒钻石冰晶星！
-      const baseOrigin = 0.0;
-      const fanTargets = isWide
-        ? [[-2.1, 1.55], [-0.9, 2.05], [0.0, 2.35], [3.5, 1.95], [6.6, 1.75]]
-        : [[-2.2, 1.45], [-1.1, 1.95], [0.0, 2.25], [1.1, 1.95], [2.2, 1.45]];
-      this.showQueue = fanTargets.map(([tx, ty], idx) => ({
-        at: startAtWall + idx * 90,
-        fn: () => this.launchMortar(tx, ty, -0.2, idx % 2 === 0 ? 'elsaDiamond' : 'auroraCrown', 0.92, baseOrigin),
-      }));
-      this.showQueue.push(
-        { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'elsaDiamond', 1.05) },
-        { at: startAtWall + 1700, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
-        { at: startAtWall + 2550, fn: () => this.launchMortar(isWide ? -1.4 : -1.5, 1.95, -0.2, 'auroraCrown', 1.0, baseOrigin) },
-        { at: startAtWall + 2650, fn: () => this.launchMortar(isWide ? 6.5 : 1.5, 1.95, -0.2, 'elsaDiamond', 1.0, isWide ? 4.95 : baseOrigin) }
-      );
+      if (isWide) {
+        // 主驾：3 发城堡斜射八芒冰晶钻星 | 副驾：极光紫粉双皇冠 + 空中蝴蝶结 + 定制字
+        this.showQueue = [
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.95, 1.62, -0.2, 'elsaDiamond', 0.96, 0.0) },
+          { at: startAtWall + 150,  fn: () => this.launchMortar(0.0,   2.28, -0.2, 'elsaDiamond', 1.0,  0.0) },
+          { at: startAtWall + 260,  fn: () => this.launchMortar(1.65,  1.68, -0.2, 'elsaDiamond', 0.96, 0.0) },
+          { at: startAtWall + 380,  fn: () => this.launchMortar(3.55,  1.88, -0.15, 'auroraCrown', 0.96, 4.95) },
+          { at: startAtWall + 520,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'skyBow',      0.96, 4.95) },
+          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'auroraCrown', 1.05, 4.95) },
+          { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
+          { at: startAtWall + 2580, fn: () => this.launchMortar(-1.45, 1.98, -0.2, 'elsaDiamond', 1.02, 0.0) },
+          { at: startAtWall + 2720, fn: () => this.launchMortar(6.45,  2.02, -0.2, 'doubleHeart', 1.0,  4.95) },
+        ];
+      } else {
+        const fanTargets = [[-2.2, 1.45], [-1.1, 1.95], [0.0, 2.25], [1.1, 1.95], [2.2, 1.45]];
+        this.showQueue = fanTargets.map(([tx, ty], idx) => ({
+          at: startAtWall + idx * 90,
+          fn: () => this.launchMortar(tx, ty, -0.2, idx % 2 === 0 ? 'elsaDiamond' : 'auroraCrown', 0.92, 0.0),
+        }));
+        this.showQueue.push(
+          { at: startAtWall + 1150, fn: () => this.launchMortar(0.0, 1.22, 0.1, 'elsaDiamond', 1.05) },
+          { at: startAtWall + 1700, fn: () => this.spawnTextFirework(blessingText, 0.0, 1.18, 1.22) },
+          { at: startAtWall + 2550, fn: () => this.launchMortar(-1.5, 1.95, -0.2, 'auroraCrown', 1.0, 0.0) },
+          { at: startAtWall + 2650, fn: () => this.launchMortar(1.5,  1.95, -0.2, 'elsaDiamond', 1.0, 0.0) }
+        );
+      }
       return;
     }
 
     if (shapeId === 'pinkBow') {
-      // [04 绯粉蝴蝶] 空中巨型立体蝴蝶结礼花 + 双层同心粉金套心 + 漫天樱花雨！
-      this.showQueue = [
-        { at: startAtWall + 40,   fn: () => this.launchMortar(isWide ? -1.65 : -1.65, 1.72, -0.15, 'skyBow', 0.96) },
-        { at: startAtWall + 320,  fn: () => this.launchMortar(isWide ? 6.55 : 1.65, 1.75, -0.15, 'doubleHeart', 0.98) },
-        { at: startAtWall + 620,  fn: () => this.launchMortar(isWide ? 1.45 : 0.0, 2.08, -0.2, 'doubleHeart', 0.92) },
-        { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'skyBow', 1.05) },
-        { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
-        { at: startAtWall + 2600, fn: () => this.launchMortar(isWide ? -1.35 : -1.4, 2.0, -0.2, 'doubleHeart', 1.0) },
-        { at: startAtWall + 2820, fn: () => this.launchMortar(isWide ? 3.55 : 1.4, 2.05, -0.2, 'skyBow', 1.0) },
-      ];
+      if (isWide) {
+        // 主驾：香槟流金星环冕与金瀑拱卫粉树 | 副驾：满屏巨型丝绸蝴蝶结 + 双层粉金套心花雨！
+        this.showQueue = [
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.68, 1.72, -0.2, 'saturn',      0.96) },
+          { at: startAtWall + 240,  fn: () => this.launchMortar(3.55,  1.82, -0.15, 'skyBow',     0.98) },
+          { at: startAtWall + 460,  fn: () => this.launchMortar(1.45,  1.85, -0.2, 'goldCascade', 0.92) },
+          { at: startAtWall + 640,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'doubleHeart', 1.02) },
+          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'skyBow',      1.05) },
+          { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
+          { at: startAtWall + 2600, fn: () => this.launchMortar(-1.40, 2.02, -0.2, 'goldCascade', 0.98) },
+          { at: startAtWall + 2760, fn: () => this.launchMortar(3.65,  2.05, -0.15, 'doubleHeart', 1.0) },
+          { at: startAtWall + 2920, fn: () => this.launchMortar(6.55,  2.05, -0.15, 'skyBow',      1.0) },
+        ];
+      } else {
+        this.showQueue = [
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.65, 1.72, -0.15, 'skyBow', 0.96) },
+          { at: startAtWall + 320,  fn: () => this.launchMortar(1.65,  1.75, -0.15, 'doubleHeart', 0.98) },
+          { at: startAtWall + 1150, fn: () => this.launchMortar(0.0,   1.22, 0.1,   'skyBow', 1.05) },
+          { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, 0.0, 1.18, 1.22) },
+          { at: startAtWall + 2600, fn: () => this.launchMortar(-1.4,  2.0,  -0.2,  'doubleHeart', 1.0) },
+          { at: startAtWall + 2820, fn: () => this.launchMortar(1.4,   2.05, -0.2,  'skyBow', 1.0) },
+        ];
+      }
       return;
     }
 
     if (shapeId === 'forest') {
-      // [02 童话雪林] 螺旋萤火升空 + 巨型六角冰晶雪花绽放 + 森林流萤浆果弹！
-      this.showQueue = [
-        { at: startAtWall + 40,   fn: () => this.launchMortar(isWide ? -1.7 : -1.7, 1.72, -0.15, 'snowflake', 0.98) },
-        { at: startAtWall + 340,  fn: () => this.launchMortar(isWide ? 6.5 : 1.7, 1.75, -0.15, 'fireflyBerry', 1.0) },
-        { at: startAtWall + 650,  fn: () => this.launchMortar(isWide ? 1.5 : 0.0, 2.12, -0.2, 'snowflake', 0.95) },
-        { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'fireflyBerry', 1.05) },
-        { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
-        { at: startAtWall + 2600, fn: () => this.launchMortar(isWide ? -1.3 : -1.45, 2.0, -0.2, 'fireflyBerry', 1.0) },
-        { at: startAtWall + 2820, fn: () => this.launchMortar(isWide ? 6.7 : 1.45, 2.0, -0.2, 'snowflake', 1.02) },
-      ];
+      if (isWide) {
+        // 主驾：纯净巨型六角冰晶白雪花 | 副驾：盘旋暖光森林萤火虫 + 浪漫双心！
+        this.showQueue = [
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.72, 1.72, -0.15, 'snowflake',    0.98) },
+          { at: startAtWall + 280,  fn: () => this.launchMortar(3.65,  1.78, -0.15, 'fireflyBerry', 1.02) },
+          { at: startAtWall + 520,  fn: () => this.launchMortar(1.48,  1.98, -0.2,  'snowflake',    0.95) },
+          { at: startAtWall + 720,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'doubleHeart',  0.96) },
+          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1,  'fireflyBerry', 1.05) },
+          { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
+          { at: startAtWall + 2620, fn: () => this.launchMortar(-1.35, 2.02, -0.2,  'snowflake',    1.02) },
+          { at: startAtWall + 2820, fn: () => this.launchMortar(6.55,  2.02, -0.2,  'fireflyBerry', 1.04) },
+        ];
+      } else {
+        this.showQueue = [
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.7, 1.72, -0.15, 'snowflake', 0.98) },
+          { at: startAtWall + 340,  fn: () => this.launchMortar(1.7,  1.75, -0.15, 'fireflyBerry', 1.0) },
+          { at: startAtWall + 1150, fn: () => this.launchMortar(0.0,  1.22, 0.1,   'fireflyBerry', 1.05) },
+          { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, 0.0, 1.18, 1.22) },
+          { at: startAtWall + 2600, fn: () => this.launchMortar(-1.45, 2.0, -0.2,  'fireflyBerry', 1.0) },
+          { at: startAtWall + 2820, fn: () => this.launchMortar(1.45,  2.0, -0.2,  'snowflake', 1.02) },
+        ];
+      }
       return;
     }
 
-    // [01 流金星缎] 皇家黑金超长流瀑锦冠垂柳 + 星环金冕齐射！
-    this.showQueue = [
-      { at: startAtWall + 40,   fn: () => this.launchMortar(isWide ? -1.65 : -1.75, 1.72, -0.2, 'goldCascade', 1.0) },
-      { at: startAtWall + 300,  fn: () => this.launchMortar(isWide ? 6.65 : 1.75, 1.75, -0.2, 'goldCascade', 1.0) },
-      { at: startAtWall + 580,  fn: () => this.launchMortar(isWide ? 1.48 : 0.0, 2.05, -0.2, 'saturn', 0.95) },
-      { at: startAtWall + 1150, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'goldCascade', 1.12) },
-      { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, isWide ? 1.38 : 1.22) },
-      { at: startAtWall + 2650, fn: () => this.launchMortar(isWide ? -1.25 : -1.35, 2.1, -0.25, 'goldCascade', 1.06) },
-      { at: startAtWall + 2880, fn: () => this.launchMortar(isWide ? 6.8 : 1.35, 2.1, -0.25, 'goldCascade', 1.06) },
-    ];
+    // [01 流金星缎] 主驾：皇家超长黑金流瀑垂柳 | 副驾：粉金双心套心 + 空中丝绸蝴蝶结惊喜撞色！
+    if (isWide) {
+      this.showQueue = [
+        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.68, 1.75, -0.2,  'goldCascade', 1.02) },
+        { at: startAtWall + 280,  fn: () => this.launchMortar(3.62,  1.82, -0.15, 'doubleHeart', 1.0) },
+        { at: startAtWall + 520,  fn: () => this.launchMortar(1.48,  1.92, -0.2,  'goldCascade', 0.98) },
+        { at: startAtWall + 740,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'skyBow',      0.98) },
+        { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1,  'doubleHeart', 1.06) },
+        { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
+        { at: startAtWall + 2650, fn: () => this.launchMortar(-1.32, 2.08, -0.25, 'goldCascade', 1.08) },
+        { at: startAtWall + 2850, fn: () => this.launchMortar(6.60,  2.05, -0.2,  'doubleHeart', 1.04) },
+      ];
+    } else {
+      this.showQueue = [
+        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.75, 1.72, -0.2, 'goldCascade', 1.0) },
+        { at: startAtWall + 300,  fn: () => this.launchMortar(1.75,  1.75, -0.2, 'goldCascade', 1.0) },
+        { at: startAtWall + 580,  fn: () => this.launchMortar(0.0,   2.05, -0.2, 'saturn',      0.95) },
+        { at: startAtWall + 1150, fn: () => this.launchMortar(0.0,   1.22, 0.1,  'goldCascade', 1.12) },
+        { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, 0.0, 1.18, 1.22) },
+        { at: startAtWall + 2650, fn: () => this.launchMortar(-1.35, 2.1,  -0.25,'goldCascade', 1.06) },
+        { at: startAtWall + 2880, fn: () => this.launchMortar(1.35,  2.1,  -0.25,'goldCascade', 1.06) },
+      ];
+    }
   }
 
   screenToWorld(clientX, clientY) {
