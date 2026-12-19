@@ -599,13 +599,14 @@ export function rasterizeTextToPoints(text, maxPoints = 3200) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const fontSize = clean.length <= 4 ? 148 : clean.length <= 8 ? 104 : 76;
-  ctx.font = `600 ${fontSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+  const fontSize = clean.length <= 4 ? 156 : clean.length <= 8 ? 112 : 82;
+  ctx.font = `900 ${fontSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 9;
+  ctx.lineJoin = 'round';
   ctx.strokeText(clean, canvas.width / 2, canvas.height / 2);
   ctx.fillStyle = '#ffffff';
   ctx.fillText(clean, canvas.width / 2, canvas.height / 2);
@@ -635,7 +636,7 @@ export function rasterizeTextToPoints(text, maxPoints = 3200) {
   const fills = candidates.filter((c) => !c.isEdge);
   const picked = [];
 
-  const edgeQuota = Math.min(edges.length, Math.floor(maxPoints * 0.65));
+  const edgeQuota = Math.min(edges.length, Math.floor(maxPoints * 0.28));
   for (let i = 0; i < edgeQuota; i++) {
     picked.push(edges[Math.floor((i / edgeQuota) * edges.length)]);
   }
@@ -645,4 +646,149 @@ export function rasterizeTextToPoints(text, maxPoints = 3200) {
   }
 
   return picked;
+}
+
+function sampleCanvasArt(drawFn, width, height, step, maxPts, scale) {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
+  drawFn(ctx, width, height);
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const pts = [];
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const i = (y * width + x) * 4;
+      const a = data[i + 3];
+      if (a > 100) {
+        pts.push({
+          x: ((x - width / 2) / (height / 2)) * scale,
+          y: ((height / 2 - y) / (height / 2)) * scale,
+          r: data[i] / 255,
+          g: data[i + 1] / 255,
+          b: data[i + 2] / 255,
+        });
+      }
+    }
+  }
+  if (pts.length <= maxPts) return pts;
+  const out = [];
+  for (let i = 0; i < maxPts; i++) {
+    out.push(pts[Math.floor((i / maxPts) * pts.length)]);
+  }
+  return out;
+}
+
+/**
+ * 精绘高密度发光粒子版「飞翔圣诞天马」与「圣诞双铃铛蝴蝶结」
+ */
+export function buildChristmasSkyArt() {
+  // 1) 飞翔的圣诞天马（优雅贝塞尔曲线轮廓 + 实心流金粒子）
+  const pegasus = sampleCanvasArt((ctx) => {
+    ctx.save();
+    ctx.translate(160, 145);
+    // 流线型马身与优雅弧颈、马首
+    ctx.fillStyle = '#ffe5a3';
+    ctx.beginPath();
+    ctx.moveTo(-68, 12);
+    ctx.bezierCurveTo(-45, -18, 15, -22, 42, -8);
+    ctx.bezierCurveTo(60, -28, 74, -56, 84, -68);
+    ctx.quadraticCurveTo(96, -74, 112, -62); // 吻部
+    ctx.quadraticCurveTo(116, -54, 102, -46);
+    ctx.bezierCurveTo(86, -42, 74, -22, 66, 4);
+    ctx.bezierCurveTo(54, 24, 10, 26, -38, 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // 尖耳与小独角
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(82, -68);
+    ctx.lineTo(94, -92);
+    ctx.lineTo(91, -66);
+    ctx.closePath();
+    ctx.fill();
+
+    // 飞跃前蹄与后蹬后蹄
+    ctx.strokeStyle = '#ffd485';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(52, 10); ctx.quadraticCurveTo(84, 16, 104, 34); // 前跃腿
+    ctx.moveTo(40, 16); ctx.quadraticCurveTo(64, 36, 78, 54);
+    ctx.moveTo(-48, 16); ctx.quadraticCurveTo(-84, 26, -108, 42); // 后蹬腿
+    ctx.moveTo(-58, 12); ctx.quadraticCurveTo(-92, 10, -118, 22);
+    ctx.stroke();
+
+    // 飘逸长尾
+    ctx.strokeStyle = '#ffb8d1';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(-66, 8);
+    ctx.bezierCurveTo(-98, -6, -116, 18, -140, 4);
+    ctx.moveTo(-68, 14);
+    ctx.bezierCurveTo(-96, 22, -116, 36, -136, 28);
+    ctx.stroke();
+
+    // 展开的立体羽翼（多层羽片）
+    ctx.fillStyle = '#fff8e8';
+    ctx.beginPath();
+    ctx.moveTo(-10, -8);
+    ctx.bezierCurveTo(-40, -78, -98, -98, -124, -76);
+    ctx.bezierCurveTo(-96, -56, -74, -42, -56, -24);
+    ctx.bezierCurveTo(-84, -36, -104, -36, -118, -26);
+    ctx.bezierCurveTo(-86, -12, -52, -4, -10, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }, 340, 260, 4, 340, 0.72);
+
+  // 2) 圣诞红金双铃铛蝴蝶结（红丝带蝴蝶结 + 暖金双铃铛）
+  const bells = sampleCanvasArt((ctx) => {
+    ctx.save();
+    ctx.translate(130, 125);
+    // 左铃铛 & 右铃铛
+    for (const dir of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(dir * 0.24);
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(dir * 12, -8);
+      ctx.bezierCurveTo(dir * 34, -4, dir * 48, 36, dir * 54, 54);
+      ctx.lineTo(dir * -2, 54);
+      ctx.bezierCurveTo(dir * -2, 28, dir * 4, 0, dir * 12, -8);
+      ctx.closePath();
+      ctx.fill();
+      // 铃舌小金球
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(dir * 26, 62, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // 顶部正红蝴蝶结
+    ctx.fillStyle = '#ff3b6b';
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.bezierCurveTo(dir * 26, -48, dir * 64, -36, dir * 52, -8);
+      ctx.bezierCurveTo(dir * 42, 8, dir * 18, 2, 0, -14);
+      ctx.fill();
+      // 飘带
+      ctx.beginPath();
+      ctx.moveTo(dir * 4, -10);
+      ctx.lineTo(dir * 28, 26);
+      ctx.lineTo(dir * 14, 30);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffe5a3';
+    ctx.beginPath();
+    ctx.arc(0, -14, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }, 260, 240, 4, 240, 0.56);
+
+  return { pegasus, bells };
 }

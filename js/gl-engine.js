@@ -8,8 +8,9 @@ import {
   QUALITY_LEVELS,
   buildParticleBuffers,
   buildElsaSnowflakeLaceLines,
+  buildChristmasSkyArt,
   rasterizeTextToPoints,
-} from './presets.js?v=20261219v22';
+} from './presets.js?v=20261219v23';
 import {
   TREE_VERT,
   TREE_FRAG,
@@ -21,7 +22,7 @@ import {
   BLOOM_PREFILTER_FRAG,
   BLOOM_BLUR_FRAG,
   COMPOSITE_FRAG,
-} from './shaders.js?v=20261219v22';
+} from './shaders.js?v=20261219v23';
 
 function compileShader(gl, type, src) {
   const sh = gl.createShader(type);
@@ -186,6 +187,7 @@ export class CarXmasEngine {
     this.showQueue = [];
 
     this.elsaSnowflakeLines = buildElsaSnowflakeLaceLines();
+    this.skyArt = buildChristmasSkyArt();
 
     this.fpsFrames = 0;
     this.fpsLastCheck = performance.now();
@@ -745,7 +747,7 @@ export class CarXmasEngine {
    * 高定双层描边 + 垂落流金火星文字礼花（永远正对当前相机屏幕，不随视角转动歪斜）
    */
   spawnTextFirework(text, screenFracX = 0.22, screenFracY = 0.36, scale = 1.05) {
-    const pts = rasterizeTextToPoints(text, 1700);
+    const pts = rasterizeTextToPoints(text, 2200);
     const accentC = this.targetTheme.palette[1];
 
     const rw = Math.max(1, this.canvas.clientWidth || window.innerWidth);
@@ -785,14 +787,14 @@ export class CarXmasEngine {
         ty,
         tz,
         isEdge: p.isEdge,
-        dripDelay: 1.8 + Math.random() * 1.6,
-        size: p.isEdge ? (2.55 + Math.random() * 0.65) : (1.85 + Math.random() * 0.55),
+        dripDelay: 4.8 + Math.random() * 1.4,
+        size: p.isEdge ? (3.05 + Math.random() * 0.65) : (2.65 + Math.random() * 0.65),
         r: c[0],
         g: c[1],
         b: c[2],
         phase: Math.random() * Math.PI * 2,
         age: 0,
-        life: 3.9 + Math.random() * 0.8,
+        life: 7.4 + Math.random() * 1.2,
       });
 
       if (p.isEdge && i % 28 === 0) {
@@ -1088,22 +1090,34 @@ export class CarXmasEngine {
       }
     }
 
-    // 3) 高级夜空弯月星辉（高密度柔和粒子光点，取代生硬折线）
+    // 3) 夜空高密度发光粒子版「飞翔圣诞天马」星尘尾迹生成
     const tSec = wallNowMs / 1000;
-    const moonX = 2.65;
-    const moonY = 2.15 + Math.sin(tSec * 0.7) * 0.04;
-    const moonZ = -1.25;
-    const moonR = 0.36;
-    const moonCol = [4.5, 3.9, 2.4];
-    for (let i = 0; i < 36; i++) {
-      const a0 = -0.7 + (i / 36) * 4.4;
-      const a1 = -0.7 + ((i + 1) / 36) * 4.4;
-      const x0 = moonX + Math.cos(a0) * moonR;
-      const y0 = moonY + Math.sin(a0) * moonR;
-      const x1 = moonX + Math.cos(a1) * moonR;
-      const y1 = moonY + Math.sin(a1) * moonR;
-      const fade = Math.sin((i / 36) * Math.PI);
-      pushLineSeg(x0, y0, moonZ, moonCol[0], moonCol[1], moonCol[2], 0.55 * fade, x1, y1, moonZ, moonCol[0], moonCol[1], moonCol[2], 0.55 * fade);
+    const rw = Math.max(1, this.canvas.clientWidth || window.innerWidth);
+    const rh = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+    const camRx = this.viewMat[0], camRy = this.viewMat[4], camRz = this.viewMat[8];
+    const camUx = this.viewMat[1], camUy = this.viewMat[5], camUz = this.viewMat[9];
+
+    const pegasusFracX = ((tSec * 0.065) % 1.18) - 0.09;
+    const pegasusFracY = 0.19 + Math.sin(tSec * 1.45) * 0.032;
+    const [pegX, pegY, pegZ] = this.screenToWorld(rw * pegasusFracX, rh * pegasusFracY);
+    const [bellX, bellY, bellZ] = this.screenToWorld(rw * 0.84, rh * 0.20 + Math.sin(tSec * 1.1) * 8);
+
+    // 飞翔天马身后拖曳细碎星尘
+    if (Math.random() < 0.75) {
+      this._pushPoint({
+        kind: 'spark',
+        x: pegX - camRx * 0.45,
+        y: pegY - camRy * 0.45 + (Math.random() - 0.5) * 0.16,
+        z: pegZ - camRz * 0.45,
+        vx: -camRx * (0.45 + Math.random() * 0.55),
+        vy: (Math.random() - 0.5) * 0.25,
+        vz: 0,
+        size: 1.7 + Math.random() * 1.1,
+        r: 4.5, g: 3.7, b: 1.9,
+        phase: Math.random() * Math.PI * 2,
+        age: 0,
+        life: 0.85 + Math.random() * 0.4,
+      });
     }
 
     // 3) 更新升空礼花火箭弹
@@ -1233,10 +1247,28 @@ export class CarXmasEngine {
           p.ty -= dt * 0.28;
           p.tx += Math.sin(p.age * 3.0 + p.phase) * dt * 0.08;
         }
-        const shimmer = 0.82 + 0.28 * Math.sin(p.age * 9.0 + p.phase);
-        const alpha = Math.sin(Math.min(1.0, t * 6.0) * Math.PI * 0.5) * (1.0 - Math.pow(Math.max(0, (t - 0.58) / 0.42), 1.8));
+        const shimmer = 0.88 + 0.18 * Math.sin(p.age * 7.5 + p.phase);
+        const alpha = Math.sin(Math.min(1.0, t * 7.0) * Math.PI * 0.5) * (1.0 - Math.pow(Math.max(0, (t - 0.78) / 0.22), 1.6));
         writePoint(p.x, p.y, p.z, p.size * shimmer, p.r * shimmer, p.g * shimmer, p.b * shimmer, Math.max(0, alpha));
       }
+    }
+
+    // 6) 追加绘制高密度发光粒子版「飞翔圣诞天马」与「圣诞双铃铛蝴蝶结」
+    const appendMascot = (pts, cx, cy, cz, scaleMult, shimmerPhase) => {
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        const lx = pt.x * scaleMult;
+        const ly = pt.y * scaleMult;
+        const wx = cx + camRx * lx + camUx * ly;
+        const wy = cy + camRy * lx + camUy * ly;
+        const wz = cz + camRz * lx + camUz * ly;
+        const tw = 0.86 + 0.22 * Math.sin(tSec * 4.5 + i * 0.37 + shimmerPhase);
+        writePoint(wx, wy, wz, 2.25 * tw, pt.r * 3.9 * tw, pt.g * 3.9 * tw, pt.b * 3.9 * tw, 0.94);
+      }
+    };
+    if (this.skyArt) {
+      appendMascot(this.skyArt.pegasus, pegX, pegY, pegZ, 1.0, 0.0);
+      appendMascot(this.skyArt.bells, bellX, bellY, bellZ, 0.9, 1.8);
     }
 
     this.activeLineVerts = lineVertCursor;
