@@ -148,6 +148,7 @@ export class CarXmasEngine {
     gl.getExtension('OES_texture_float_linear');
 
     this.viewMode = 'single';
+    this.preferredShell = 'auto';
     this.quality = QUALITY_LEVELS.ultra3k;
     this.autoRotate = true;
     this.manualYaw = 0;
@@ -380,6 +381,10 @@ export class CarXmasEngine {
     this.viewMode = mode;
   }
 
+  setPreferredShell(shellId) {
+    this.preferredShell = shellId || 'auto';
+  }
+
   toggleScatter(forceVal) {
     this.scatterTarget = typeof forceVal === 'number' ? forceVal : (this.scatterTarget > 0.5 ? 0.0 : 1.0);
     return this.scatterTarget > 0.5;
@@ -463,6 +468,45 @@ export class CarXmasEngine {
       age: 0,
       life: 0.24,
     });
+
+    // 新增 1：🦋 幻彩蝶恋花雨 (butterflySwarm)
+    if (shellType === 'butterflySwarm') {
+      const cols = [[4.4, 1.3, 2.8], [1.4, 3.6, 4.6], [4.5, 3.4, 1.5], [3.6, 1.5, 4.5]];
+      for (let b = 0; b < 6; b++) {
+        const ang = (b / 6) * TAU + Math.random() * 0.4;
+        const bx = wx + Math.cos(ang) * 0.35;
+        const by = wy + Math.sin(ang) * 0.25;
+        const c = cols[b % cols.length];
+        for (let i = 0; i < 24; i++) {
+          const t = (i / 24) * TAU;
+          const r = (Math.exp(Math.cos(t)) - 2 * Math.cos(4 * t) - Math.pow(Math.sin(t / 12), 5)) * 0.55;
+          const vx = Math.sin(t) * r * 1.45 * scale + Math.cos(ang) * 1.35;
+          const vy = Math.cos(t) * r * 1.45 * scale + Math.sin(ang) * 1.15 + 0.35;
+          this._pushStreamer(
+            bx, by, wz, vx, vy, (Math.random() - 0.5) * 0.4,
+            c, 1.85 + Math.random() * 0.4, 2.0, 0.55, true, 'petal'
+          );
+        }
+      }
+      return;
+    }
+
+    // 新增 2：☄️ 满屏流行流星雨 (meteorShower)
+    if (shellType === 'meteorShower') {
+      const cols = [[1.4, 3.9, 4.8], [4.6, 3.6, 1.8], [4.2, 1.5, 3.4], [4.5, 4.4, 4.2]];
+      for (let i = 0; i < 42; i++) {
+        const ox = wx + (Math.random() - 0.5) * 3.8;
+        const oy = wy + (Math.random() - 0.2) * 1.2;
+        const spd = (2.8 + Math.random() * 2.2) * scale;
+        this._pushStreamer(
+          ox, oy, wz + (Math.random() - 0.5) * 0.3,
+          -spd * 0.72, -spd * 0.68, 0.0,
+          cols[i % cols.length],
+          1.35 + Math.random() * 0.55, 0.85, 0.45, true
+        );
+      }
+      return;
+    }
 
     // 04 专属 A：空中立体丝绸蝴蝶结礼花 (skyBow)
     if (shellType === 'skyBow') {
@@ -684,7 +728,8 @@ export class CarXmasEngine {
 
     const table = !isWide ? singlePools : (isCoDriverSide ? codriverPools : driverPools);
     const pool = table[shapeId] || singlePools.ribbon;
-    const pick = explicitType || pool[Math.floor(Math.random() * pool.length)];
+    const autoPick = pool[Math.floor(Math.random() * pool.length)];
+    const pick = explicitType || (this.preferredShell && this.preferredShell !== 'auto' ? this.preferredShell : autoPick);
     const startX = wx;
 
     if (wy > -1.35) {
