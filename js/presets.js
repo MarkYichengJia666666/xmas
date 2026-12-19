@@ -442,8 +442,8 @@ export function buildParticleBuffers(totalCount = 60000) {
       meta[i4 + 2] = phase;
       meta[i4 + 3] = 3.0;
     } else if (i < 52000) {
-      // 大气飘雪与粉金花瓣雨
-      const sx = -5.5 + rand() * 15.5;
+      // 大气飘雪与粉金花瓣雨（完整覆盖 32:9 主副双联屏 [-5.8, +14.6] 全画幅）
+      const sx = -5.8 + rand() * 20.4;
       const sy = -2.5 + rand() * 6.2;
       const sz = -3.6 + rand() * 6.4;
 
@@ -457,13 +457,13 @@ export function buildParticleBuffers(totalCount = 60000) {
       meta[i4 + 2] = phase;
       meta[i4 + 3] = 2.0;
     } else {
-      // 32:9 副驾右屏梦幻延展画卷
+      // 32:9 副驾右屏梦幻延展画卷（右屏可视域 [4.52, 14.26]，视觉正中心 9.35）
       const local = (i - 52000) / 8000;
       let rx, ry, rz, cRole, sz;
 
       if (local < 0.48) {
         const u = local / 0.48;
-        rx = 0.8 + u * 8.6 + (rand() - 0.5) * 0.25;
+        rx = 3.2 + u * 11.0 + (rand() - 0.5) * 0.25;
         rz = -1.4 + Math.sin(u * Math.PI * 2.4) * 1.15 + (rand() - 0.5) * 0.35;
         const curtain = Math.pow(rand(), 1.4);
         ry = 1.05 + Math.sin(u * Math.PI * 3.2) * 0.45 + curtain * 1.5;
@@ -471,7 +471,7 @@ export function buildParticleBuffers(totalCount = 60000) {
         sz = 1.1 + (1.0 - curtain) * 1.35;
       } else {
         const isSecond = local > 0.75;
-        const cx = isSecond ? 6.45 : 3.85;
+        const cx = isSecond ? 10.95 : 7.45;
         const cz = isSecond ? -0.7 : -0.4;
         const p = sampleSnowPine(rand, cx, cz, -1.85, isSecond ? 2.55 : 2.0, isSecond ? 1.05 : 0.86, 5);
         rx = p.x; ry = p.y; rz = p.z;
@@ -494,7 +494,7 @@ export function buildParticleBuffers(totalCount = 60000) {
     const galR = 0.3 + Math.pow(rand(), 0.58) * 5.8;
     const armAngle = (armIdx / 4) * TAU + galR * 1.15 + (rand() - 0.5) * (0.52 + galR * 0.12);
     const galY = (rand() - 0.5) * (1.75 / (0.45 + galR * 0.45)) + Math.sin(armAngle * 2.0) * 0.22;
-    const xCenterOffset = i >= 52000 ? 4.6 : 0.0;
+    const xCenterOffset = i >= 52000 ? 9.35 : 0.0;
     posNebula[i3] = xCenterOffset + galR * Math.cos(armAngle);
     posNebula[i3 + 1] = 0.2 + galY;
     posNebula[i3 + 2] = galR * Math.sin(armAngle);

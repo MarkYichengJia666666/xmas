@@ -9,7 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>星河座舱 · 车载 3K OLED 双联屏光影装置</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23000'/%3E%3Crect x='10' y='30' width='44' height='4' rx='2' fill='%23ffd485'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/style.css?v=20261219fs2" />
+  <link rel="stylesheet" href="./css/style.css?v=20261219v4" />
 </head>
 <body>
   <canvas id="gl-canvas" aria-label="车载 3K OLED 光影艺术画布"></canvas>
@@ -38,22 +38,23 @@
     <div class="hud-star-ring-line" aria-hidden="true"></div>
   </header>
 
-  <!-- 右上角独立常驻全屏与纯净拍摄键（主驾屏 / 副驾右屏始终置顶可见，无需滚动查找） -->
+  <!-- 右上角独立常驻大按键：一键隐藏全部按键 + 全屏（主副驾双屏同步隐藏，免伸手够副驾） -->
   <div id="quick-fs-dock" class="quick-fs-dock">
     <span id="sync-pill" class="telemetry-readout">3K OLED · READY</span>
-    <button id="btn-top-fullscreen" class="hud-fs-primary" type="button" title="隐藏浏览器地址栏进入全屏 (F / 双击空白夜空)">
-      ⛶ 一键全屏
+    <button id="btn-pure-toggle" class="hud-hide-primary" type="button" title="一键隐藏主副驾全部操作按键，仅留纯净画面 (H)">
+      🙈 一键隐藏按键
     </button>
-    <button id="btn-pure-toggle" class="hud-keycap" type="button" title="全屏并隐藏全部按钮用于拍照录屏 (H)">
-      纯净拍照
+    <button id="btn-top-fullscreen" class="hud-fs-primary" type="button" title="隐藏浏览器地址栏进入全屏 (F / 双击空白夜空)">
+      ⛶ 全屏
     </button>
   </div>
 
-  <!-- 左侧车载原生磁吸 Bento 矩阵中控坞（可一键折叠为星环窄条） -->
+  <!-- 左侧车载原生磁吸 Bento 矩阵中控坞（针对 3K 车机大屏等比放大字号与触控热区） -->
   <aside id="bento-console" class="bento-console" aria-label="座舱光影矩阵中控面板">
     <div class="console-head">
-      <span class="console-kicker">COCKPIT MATRIX · 光影中控</span>
+      <span class="console-kicker">COCKPIT · 光影中控</span>
       <div class="console-head-actions">
+        <button id="btn-console-hide" class="head-hide-btn" type="button">🙈 隐藏按键</button>
         <button id="btn-console-fullscreen" class="head-fs-btn" type="button">⛶ 全屏</button>
         <button id="btn-collapse-console" class="collapse-btn" type="button" title="折叠面板">◀</button>
       </div>
@@ -172,7 +173,7 @@
   </div>
 
   <!-- 纯净画幅恢复角标 -->
-  <button id="btn-wake-ui" class="wake-corner hidden" type="button">恢复 HUD 界面</button>
+  <button id="btn-wake-ui" class="wake-corner hidden" type="button">👁 显示按键</button>
 
   <!-- 顶部科技风状态提示条 -->
   <div id="toast" class="hud-toast hidden" role="status"></div>
@@ -223,6 +224,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261219fs2"></script>
+  <script type="module" src="./js/main.js?v=20261219v4"></script>
 </body>
 </html>

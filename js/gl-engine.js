@@ -9,7 +9,7 @@ import {
   buildParticleBuffers,
   buildElsaSnowflakeLaceLines,
   rasterizeTextToPoints,
-} from './presets.js';
+} from './presets.js?v=20261219v4';
 import {
   TREE_VERT,
   TREE_FRAG,
@@ -21,7 +21,7 @@ import {
   BLOOM_PREFILTER_FRAG,
   BLOOM_BLUR_FRAG,
   COMPOSITE_FRAG,
-} from './shaders.js';
+} from './shaders.js?v=20261219v4';
 
 function compileShader(gl, type, src) {
   const sh = gl.createShader(type);
@@ -88,6 +88,45 @@ function lookAt(out, eye, center, up) {
   out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
   out[15] = 1;
   return out;
+}
+
+const DUAL_SEAM_X = 4.52;     // 16:9 双联屏物理中缝世界坐标（主驾屏 [-5.22, +4.52]，副驾屏 [+4.52, +14.26]）
+const CODRIVER_CENTER_X = 9.35; // 副驾右屏正中央世界坐标
+
+function mulMat4(out, a, b) {
+  for (let col = 0; col < 4; col++) {
+    const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+    out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+    out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+    out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+  }
+  return out;
+}
+
+function invertMat4(m) {
+  const inv = new Float32Array(16);
+  inv[0]  =  m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];
+  inv[4]  = -m[4]*m[10]*m[15] + m[4]*m[11]*m[14] + m[8]*m[6]*m[15] - m[8]*m[7]*m[14] - m[12]*m[6]*m[11] + m[12]*m[7]*m[10];
+  inv[8]  =  m[4]*m[9]*m[15]  - m[4]*m[11]*m[13] - m[8]*m[5]*m[15] + m[8]*m[7]*m[13] + m[12]*m[5]*m[11] - m[12]*m[7]*m[9];
+  inv[12] = -m[4]*m[9]*m[14]  + m[4]*m[10]*m[13] + m[8]*m[5]*m[14] - m[8]*m[6]*m[13] - m[12]*m[5]*m[10] + m[12]*m[6]*m[9];
+  inv[1]  = -m[1]*m[10]*m[15] + m[1]*m[11]*m[14] + m[9]*m[2]*m[15] - m[9]*m[3]*m[14] - m[13]*m[2]*m[11] + m[13]*m[3]*m[10];
+  inv[5]  =  m[0]*m[10]*m[15] - m[0]*m[11]*m[14] - m[8]*m[2]*m[15] + m[8]*m[3]*m[14] + m[12]*m[2]*m[11] - m[12]*m[3]*m[10];
+  inv[9]  = -m[0]*m[9]*m[15]  + m[0]*m[11]*m[13] + m[8]*m[1]*m[15] - m[8]*m[3]*m[13] - m[12]*m[1]*m[11] + m[12]*m[3]*m[9];
+  inv[13] =  m[0]*m[9]*m[14]  - m[0]*m[10]*m[13] - m[8]*m[1]*m[14] + m[8]*m[2]*m[13] + m[12]*m[1]*m[10] - m[12]*m[2]*m[9];
+  inv[2]  =  m[1]*m[6]*m[15]  - m[1]*m[7]*m[14]  - m[5]*m[2]*m[15] + m[5]*m[3]*m[14] + m[13]*m[2]*m[7]  - m[13]*m[3]*m[6];
+  inv[6]  = -m[0]*m[6]*m[15]  + m[0]*m[7]*m[14]  + m[4]*m[2]*m[15] - m[4]*m[3]*m[14] - m[12]*m[2]*m[7]  + m[12]*m[3]*m[6];
+  inv[10] =  m[0]*m[5]*m[15]  - m[0]*m[7]*m[13]  - m[4]*m[1]*m[15] + m[4]*m[3]*m[13] + m[12]*m[1]*m[7]  - m[12]*m[3]*m[5];
+  inv[14] = -m[0]*m[5]*m[14]  + m[0]*m[6]*m[13]  + m[4]*m[1]*m[14] - m[4]*m[2]*m[13] - m[12]*m[1]*m[6]  + m[12]*m[2]*m[5];
+  inv[3]  = -m[1]*m[6]*m[11]  + m[1]*m[7]*m[10]  + m[5]*m[2]*m[11] - m[5]*m[3]*m[10] - m[9]*m[2]*m[7]   + m[9]*m[3]*m[6];
+  inv[7]  =  m[0]*m[6]*m[11]  - m[0]*m[7]*m[10]  - m[4]*m[2]*m[11] + m[4]*m[3]*m[10] + m[8]*m[2]*m[7]   - m[8]*m[3]*m[6];
+  inv[11] = -m[0]*m[5]*m[11]  + m[0]*m[7]*m[9]   + m[4]*m[1]*m[11] - m[4]*m[3]*m[9]  - m[8]*m[1]*m[7]   + m[8]*m[3]*m[5];
+  inv[15] =  m[0]*m[5]*m[10]  - m[0]*m[6]*m[9]   - m[4]*m[1]*m[10] + m[4]*m[2]*m[9]  + m[8]*m[1]*m[6]   - m[8]*m[2]*m[5];
+  let det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+  if (Math.abs(det) < 1e-8) return null;
+  det = 1.0 / det;
+  for (let i = 0; i < 16; i++) inv[i] *= det;
+  return inv;
 }
 
 export class CarXmasEngine {
@@ -618,10 +657,10 @@ export class CarXmasEngine {
     }
   }
 
-  spawnBurst(wx, wy, wz = 0.2) {
+  spawnBurst(wx, wy, wz = 0.2, explicitType = null) {
     const shapeId = this.getCurrentShapeId();
     const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
-    const isCoDriverSide = isWide && wx >= 2.42;
+    const isCoDriverSide = isWide && wx >= DUAL_SEAM_X;
 
     // 双联屏模式下：主驾左屏放宏大守护型主礼花，副驾右屏放浪漫偏爱型礼花！
     const driverPools = {
@@ -645,13 +684,15 @@ export class CarXmasEngine {
 
     const table = !isWide ? singlePools : (isCoDriverSide ? codriverPools : driverPools);
     const pool = table[shapeId] || singlePools.ribbon;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const pick = explicitType || pool[Math.floor(Math.random() * pool.length)];
+    const startX = wx;
 
     if (wy > -0.6) {
-      this.launchMortar(wx, wy, wz, pick, 0.88);
+      this.launchMortar(wx, wy, wz, pick, 0.88, startX);
     } else {
       this.detonateShell(wx, wy, wz, pick, 0.84);
     }
+    return pick;
   }
 
   /**
@@ -723,22 +764,22 @@ export class CarXmasEngine {
    */
   triggerFireworkShow(blessingText = '平安喜乐', startAtWall = Date.now()) {
     const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
-    const textCx = isWide ? 4.95 : 0.0;
+    const textCx = isWide ? CODRIVER_CENTER_X : 0.0;
     const shapeId = this.getCurrentShapeId();
 
     if (shapeId === 'aurora') {
       if (isWide) {
-        // 主驾：3 发城堡斜射八芒冰晶钻星 | 副驾：极光紫粉双皇冠 + 空中蝴蝶结 + 定制字
+        // 主驾 (正中心 ~0.0)：城堡斜射八芒冰晶钻星 | 副驾 (正中心 ~9.35)：极光紫粉双皇冠 + 空中蝴蝶结 + 定制字
         this.showQueue = [
-          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.95, 1.62, -0.2, 'elsaDiamond', 0.96, 0.0) },
-          { at: startAtWall + 150,  fn: () => this.launchMortar(0.0,   2.28, -0.2, 'elsaDiamond', 1.0,  0.0) },
-          { at: startAtWall + 260,  fn: () => this.launchMortar(1.65,  1.68, -0.2, 'elsaDiamond', 0.96, 0.0) },
-          { at: startAtWall + 380,  fn: () => this.launchMortar(3.55,  1.88, -0.15, 'auroraCrown', 0.96, 4.95) },
-          { at: startAtWall + 520,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'skyBow',      0.96, 4.95) },
-          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'auroraCrown', 1.05, 4.95) },
-          { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
-          { at: startAtWall + 2580, fn: () => this.launchMortar(-1.45, 1.98, -0.2, 'elsaDiamond', 1.02, 0.0) },
-          { at: startAtWall + 2720, fn: () => this.launchMortar(6.45,  2.02, -0.2, 'doubleHeart', 1.0,  4.95) },
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-2.05, 1.62, -0.2,  'elsaDiamond', 0.96, -0.2) },
+          { at: startAtWall + 140,  fn: () => this.launchMortar(7.35,  1.86, -0.15, 'auroraCrown', 0.96, CODRIVER_CENTER_X) },
+          { at: startAtWall + 260,  fn: () => this.launchMortar(0.0,   2.28, -0.2,  'elsaDiamond', 1.0,  0.0) },
+          { at: startAtWall + 380,  fn: () => this.launchMortar(11.35, 1.82, -0.15, 'skyBow',      0.96, CODRIVER_CENTER_X) },
+          { at: startAtWall + 520,  fn: () => this.launchMortar(1.65,  1.68, -0.2,  'elsaDiamond', 0.96, 0.2) },
+          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.24, 0.1,  'auroraCrown', 1.05, CODRIVER_CENTER_X) },
+          { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, textCx, 1.20, 1.45) },
+          { at: startAtWall + 2580, fn: () => this.launchMortar(-1.35, 1.98, -0.2,  'elsaDiamond', 1.02, 0.0) },
+          { at: startAtWall + 2720, fn: () => this.launchMortar(9.45,  2.06, -0.2,  'doubleHeart', 1.0,  CODRIVER_CENTER_X) },
         ];
       } else {
         const fanTargets = [[-2.2, 1.45], [-1.1, 1.95], [0.0, 2.25], [1.1, 1.95], [2.2, 1.45]];
@@ -758,17 +799,17 @@ export class CarXmasEngine {
 
     if (shapeId === 'pinkBow') {
       if (isWide) {
-        // 主驾：香槟流金星环冕与金瀑拱卫粉树 | 副驾：满屏巨型丝绸蝴蝶结 + 双层粉金套心花雨！
+        // 主驾 (正中心 ~0.0)：香槟流金星环冕与金瀑拱卫粉树 | 副驾 (正中心 ~9.35)：满屏巨型丝绸蝴蝶结 + 双层粉金套心花雨！
         this.showQueue = [
-          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.68, 1.72, -0.2, 'saturn',      0.96) },
-          { at: startAtWall + 240,  fn: () => this.launchMortar(3.55,  1.82, -0.15, 'skyBow',     0.98) },
-          { at: startAtWall + 460,  fn: () => this.launchMortar(1.45,  1.85, -0.2, 'goldCascade', 0.92) },
-          { at: startAtWall + 640,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'doubleHeart', 1.02) },
-          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1, 'skyBow',      1.05) },
-          { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
-          { at: startAtWall + 2600, fn: () => this.launchMortar(-1.40, 2.02, -0.2, 'goldCascade', 0.98) },
-          { at: startAtWall + 2760, fn: () => this.launchMortar(3.65,  2.05, -0.15, 'doubleHeart', 1.0) },
-          { at: startAtWall + 2920, fn: () => this.launchMortar(6.55,  2.05, -0.15, 'skyBow',      1.0) },
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.75, 1.72, -0.2,  'saturn',      0.96, -1.75) },
+          { at: startAtWall + 200,  fn: () => this.launchMortar(7.45,  1.82, -0.15, 'skyBow',      0.98, 7.45) },
+          { at: startAtWall + 420,  fn: () => this.launchMortar(1.45,  1.85, -0.2,  'goldCascade', 0.94, 1.45) },
+          { at: startAtWall + 600,  fn: () => this.launchMortar(11.25, 1.82, -0.15, 'doubleHeart', 1.02, 11.25) },
+          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.24, 0.1,  'skyBow',      1.05, textCx) },
+          { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.20, 1.45) },
+          { at: startAtWall + 2600, fn: () => this.launchMortar(-0.40, 2.05, -0.2,  'goldCascade', 0.98, -0.40) },
+          { at: startAtWall + 2760, fn: () => this.launchMortar(7.65,  2.05, -0.15, 'doubleHeart', 1.0,  7.65) },
+          { at: startAtWall + 2920, fn: () => this.launchMortar(11.05, 2.05, -0.15, 'skyBow',      1.0,  11.05) },
         ];
       } else {
         this.showQueue = [
@@ -785,16 +826,16 @@ export class CarXmasEngine {
 
     if (shapeId === 'forest') {
       if (isWide) {
-        // 主驾：纯净巨型六角冰晶白雪花 | 副驾：盘旋暖光森林萤火虫 + 浪漫双心！
+        // 主驾 (正中心 ~0.0)：纯净巨型六角冰晶白雪花 | 副驾 (正中心 ~9.35)：盘旋暖光森林萤火虫 + 浪漫双心！
         this.showQueue = [
-          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.72, 1.72, -0.15, 'snowflake',    0.98) },
-          { at: startAtWall + 280,  fn: () => this.launchMortar(3.65,  1.78, -0.15, 'fireflyBerry', 1.02) },
-          { at: startAtWall + 520,  fn: () => this.launchMortar(1.48,  1.98, -0.2,  'snowflake',    0.95) },
-          { at: startAtWall + 720,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'doubleHeart',  0.96) },
-          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1,  'fireflyBerry', 1.05) },
-          { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
-          { at: startAtWall + 2620, fn: () => this.launchMortar(-1.35, 2.02, -0.2,  'snowflake',    1.02) },
-          { at: startAtWall + 2820, fn: () => this.launchMortar(6.55,  2.02, -0.2,  'fireflyBerry', 1.04) },
+          { at: startAtWall + 40,   fn: () => this.launchMortar(-1.75, 1.72, -0.15, 'snowflake',    0.98, -1.75) },
+          { at: startAtWall + 220,  fn: () => this.launchMortar(7.50,  1.78, -0.15, 'fireflyBerry', 1.02, 7.50) },
+          { at: startAtWall + 460,  fn: () => this.launchMortar(1.45,  1.98, -0.2,  'snowflake',    0.95, 1.45) },
+          { at: startAtWall + 680,  fn: () => this.launchMortar(11.20, 1.82, -0.15, 'doubleHeart',  0.96, 11.20) },
+          { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.24, 0.1,  'fireflyBerry', 1.05, textCx) },
+          { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.20, 1.45) },
+          { at: startAtWall + 2620, fn: () => this.launchMortar(-0.35, 2.04, -0.2,  'snowflake',    1.02, -0.35) },
+          { at: startAtWall + 2820, fn: () => this.launchMortar(9.45,  2.04, -0.2,  'fireflyBerry', 1.04, 9.45) },
         ];
       } else {
         this.showQueue = [
@@ -809,17 +850,17 @@ export class CarXmasEngine {
       return;
     }
 
-    // [01 流金星缎] 主驾：皇家超长黑金流瀑垂柳 | 副驾：粉金双心套心 + 空中丝绸蝴蝶结惊喜撞色！
+    // [01 流金星缎] 主驾 (正中心 ~0.0)：皇家超长黑金流瀑垂柳 | 副驾 (正中心 ~9.35)：粉金双心套心 + 空中丝绸蝴蝶结惊喜撞色！
     if (isWide) {
       this.showQueue = [
-        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.68, 1.75, -0.2,  'goldCascade', 1.02) },
-        { at: startAtWall + 280,  fn: () => this.launchMortar(3.62,  1.82, -0.15, 'doubleHeart', 1.0) },
-        { at: startAtWall + 520,  fn: () => this.launchMortar(1.48,  1.92, -0.2,  'goldCascade', 0.98) },
-        { at: startAtWall + 740,  fn: () => this.launchMortar(6.55,  1.82, -0.15, 'skyBow',      0.98) },
-        { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.22, 0.1,  'doubleHeart', 1.06) },
-        { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.18, 1.38) },
-        { at: startAtWall + 2650, fn: () => this.launchMortar(-1.32, 2.08, -0.25, 'goldCascade', 1.08) },
-        { at: startAtWall + 2850, fn: () => this.launchMortar(6.60,  2.05, -0.2,  'doubleHeart', 1.04) },
+        { at: startAtWall + 40,   fn: () => this.launchMortar(-1.75, 1.75, -0.2,  'goldCascade', 1.02, -1.75) },
+        { at: startAtWall + 220,  fn: () => this.launchMortar(7.45,  1.82, -0.15, 'doubleHeart', 1.0,  7.45) },
+        { at: startAtWall + 460,  fn: () => this.launchMortar(1.45,  1.92, -0.2,  'goldCascade', 0.98, 1.45) },
+        { at: startAtWall + 680,  fn: () => this.launchMortar(11.25, 1.82, -0.15, 'skyBow',      0.98, 11.25) },
+        { at: startAtWall + 1180, fn: () => this.launchMortar(textCx, 1.24, 0.1,  'doubleHeart', 1.06, textCx) },
+        { at: startAtWall + 1740, fn: () => this.spawnTextFirework(blessingText, textCx, 1.20, 1.45) },
+        { at: startAtWall + 2650, fn: () => this.launchMortar(-0.30, 2.08, -0.25, 'goldCascade', 1.08, -0.30) },
+        { at: startAtWall + 2850, fn: () => this.launchMortar(9.45,  2.06, -0.2,  'doubleHeart', 1.04, 9.45) },
       ];
     } else {
       this.showQueue = [
@@ -834,34 +875,42 @@ export class CarXmasEngine {
     }
   }
 
+  /**
+   * 精确 4x4 视图投影逆矩阵反投影：确保在任意全屏分辨率、主驾左屏/副驾右屏、任意视角下，手指点哪礼花就在哪一像素炸开，绝不跨屏错位！
+   */
   screenToWorld(clientX, clientY) {
-    const nx = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-    const ny = 1 - (clientY / Math.max(1, window.innerHeight)) * 2;
-    const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
+    this._updateCamera();
+    const rect = this.canvas.getBoundingClientRect();
+    const rw = Math.max(1, rect.width || this.canvas.clientWidth || window.innerWidth);
+    const rh = Math.max(1, rect.height || this.canvas.clientHeight || window.innerHeight);
+    const ndcX = ((clientX - rect.left) / rw) * 2.0 - 1.0;
+    const ndcY = 1.0 - ((clientY - rect.top) / rh) * 2.0;
 
-    if (!isWide) {
-      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      const halfH = Math.tan((46 * Math.PI) / 360) * (7.05 * this.zoom);
-      const halfW = halfH * aspect;
-      return [nx * halfW, 0.25 + ny * halfH, 0.25];
+    const pv = new Float32Array(16);
+    mulMat4(pv, this.projMat, this.viewMat);
+    const invPV = invertMat4(pv);
+    const targetZ = 0.2;
+
+    if (invPV) {
+      const unproj = (z) => {
+        const x = invPV[0] * ndcX + invPV[4] * ndcY + invPV[8]  * z + invPV[12];
+        const y = invPV[1] * ndcX + invPV[5] * ndcY + invPV[9]  * z + invPV[13];
+        const zp = invPV[2] * ndcX + invPV[6] * ndcY + invPV[10] * z + invPV[14];
+        const w = invPV[3] * ndcX + invPV[7] * ndcY + invPV[11] * z + invPV[15] || 1e-6;
+        return [x / w, y / w, zp / w];
+      };
+      const p0 = unproj(-1.0);
+      const p1 = unproj(1.0);
+      const dz = p1[2] - p0[2];
+      const t = Math.abs(dz) > 1e-6 ? (targetZ - p0[2]) / dz : 0.5;
+      return [
+        p0[0] + (p1[0] - p0[0]) * t,
+        p0[1] + (p1[1] - p0[1]) * t,
+        targetZ,
+      ];
     }
 
-    const dist = (this.viewMode === 'preview' ? 7.35 : 6.45) * this.zoom;
-    const halfH = Math.tan((46 * Math.PI) / 360) * dist;
-    const singleAspect = this.viewMode === 'preview'
-      ? (window.innerWidth * 0.5) / Math.max(1, window.innerHeight)
-      : window.innerWidth / Math.max(1, window.innerHeight);
-    const totalHalfW = halfH * singleAspect * 2.0;
-
-    let worldX = 2.42;
-    if (this.viewMode === 'left') {
-      worldX = 2.42 + ((clientX / Math.max(1, window.innerWidth)) - 1.0) * totalHalfW;
-    } else if (this.viewMode === 'right') {
-      worldX = 2.42 + (clientX / Math.max(1, window.innerWidth)) * totalHalfW;
-    } else {
-      worldX = 2.42 + nx * totalHalfW;
-    }
-    return [worldX, 0.25 + ny * halfH, 0.25];
+    return [0.0, 1.2, targetZ];
   }
 
   _updateCamera() {
@@ -899,10 +948,10 @@ export class CarXmasEngine {
         perspectiveOffCenter(this.projMat, -pRight, pRight, bottom, top, near, far);
       }
 
-      const centerX = 2.42;
+      const centerX = DUAL_SEAM_X;
       const dist = (this.viewMode === 'preview' ? 7.35 : 6.45) * this.zoom;
-      const ex = centerX + Math.sin(this.manualYaw) * 1.8;
-      const ey = 0.44 + Math.sin(this.manualPitch) * 2.2;
+      const ex = centerX + Math.sin(this.manualYaw) * 1.6;
+      const ey = 0.44 + Math.sin(this.manualPitch) * 2.0;
       lookAt(this.viewMat, [ex, ey, dist], [centerX, 0.22, 0], [0, 1, 0]);
     }
   }
@@ -962,8 +1011,8 @@ export class CarXmasEngine {
     if (phaseMs < 2800) {
       const u = phaseMs / 2800;
       const isWide = this.viewMode === 'left' || this.viewMode === 'right' || this.viewMode === 'preview';
-      const xStart = isWide ? -3.8 : -3.5;
-      const xEnd = isWide ? 9.0 : 3.7;
+      const xStart = isWide ? -5.0 : -3.5;
+      const xEnd = isWide ? 14.1 : 3.7;
       const sc = this.currentTheme.starColor;
       const segs = 10;
       for (let s = 0; s < segs; s++) {

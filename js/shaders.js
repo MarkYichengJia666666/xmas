@@ -110,7 +110,7 @@ void main() {
     float ySpan = 6.2;
     treePos.y = mod(treePos.y - u_time * speed * (1.0 + u_forestMode * 0.75) + 2.5, ySpan) - 2.5;
     float windX = u_forestMode * (u_time * 0.78);
-    treePos.x = mod(treePos.x + windX + sin(u_time * 0.65 + phase * 2.0) * (0.24 + u_bowMode * 0.18) + 5.5, 15.5) - 5.5;
+    treePos.x = mod(treePos.x + windX + sin(u_time * 0.65 + phase * 2.0) * (0.24 + u_bowMode * 0.18) + 5.8, 20.4) - 5.8;
     treePos.z += cos(u_time * 0.48 + phase * 1.7) * 0.18;
   }
 

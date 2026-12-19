@@ -2,10 +2,10 @@
  * 车载 3K OLED 双联屏光影装置 - Bento 座舱中控交互逻辑 (v2)
  */
 
-import { THEMES, SHAPES } from './presets.js?v=20261219fs';
-import { CarXmasEngine } from './gl-engine.js?v=20261219fs';
-import { CockpitAudio } from './audio.js?v=20261219fs';
-import { DualScreenSync, loadConfig, saveConfig } from './sync.js?v=20261219fs';
+import { THEMES, SHAPES } from './presets.js?v=20261219v4';
+import { CarXmasEngine } from './gl-engine.js?v=20261219v4';
+import { CockpitAudio } from './audio.js?v=20261219v4';
+import { DualScreenSync, loadConfig, saveConfig } from './sync.js?v=20261219v4';
 
 const $ = (id) => document.getElementById(id);
 
@@ -46,7 +46,11 @@ function main() {
   window.setInterval(updateCockpitClock, 15000);
 
   const urlQuery = new URLSearchParams(location.search);
-  const initialRole = urlQuery.get('role') || 'single';
+  let savedTabRole = null;
+  try {
+    savedTabRole = sessionStorage.getItem('li_car_xmas_tab_role');
+  } catch (_e) {}
+  const initialRole = urlQuery.get('role') || savedTabRole || 'single';
 
   const audio = new CockpitAudio(() => {
     triggerLocalAndRemoteFirework(false);
@@ -80,7 +84,9 @@ function main() {
     } else if (type === 'fireworkShow') {
       engine.triggerFireworkShow(payload.text || cfg.fireworkText, payload.at || Date.now());
     } else if (type === 'burst') {
-      engine.spawnBurst(payload.x, payload.y, payload.z || 0.2);
+      engine.spawnBurst(payload.x, payload.y, payload.z ?? 0.2, payload.pick || null);
+    } else if (type === 'setPure') {
+      applyLocalPureMode(!!payload.on, false);
     } else if (type === 'updateConfig') {
       Object.assign(cfg, payload);
       applyTextConfigToDOM();
@@ -215,6 +221,9 @@ function main() {
     document.querySelectorAll('.role-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.role === mode);
     });
+    try {
+      sessionStorage.setItem('li_car_xmas_tab_role', mode);
+    } catch (_e) {}
 
     const isRight = mode === 'right';
     const isPreview = mode === 'preview';
@@ -228,9 +237,9 @@ function main() {
     refreshShapeTiles();
 
     if (mode === 'left') {
-      showToast('主驾左屏就绪：副驾点「副驾右屏」+ 右上角「一键全屏」即刻组成 32:9 全景');
+      showToast('主驾左屏已锁定：点左屏放主驾礼花，点「一键隐藏按键」主副驾同时清爽隐身');
     } else if (mode === 'right') {
-      showToast('副驾右屏就绪：点右上角「⛶ 一键全屏」即可隐藏浏览器地址栏');
+      showToast('副驾右屏已锁定：点右屏放副驾浪漫礼花，与主驾跨屏同步');
     } else if (mode === 'preview') {
       showToast('已切换 32:9 双联屏全景拼接预览');
     }
@@ -277,7 +286,7 @@ function main() {
     triggerLocalAndRemoteFirework(false);
   });
 
-  function triggerLocalAndRemoteFirework(fullShow = true) {
+  function triggerLocalAndRemoteFirework(fullShow = true, forceSide = null) {
     if (fullShow) {
       const startAt = Date.now() + 60;
       engine.triggerFireworkShow(cfg.fireworkText, startAt);
@@ -285,26 +294,38 @@ function main() {
     } else {
       const isWide = ['left', 'right', 'preview'].includes(engine.viewMode);
       if (isWide) {
-        // 双屏模式下点“试放一发”或拍手时：主驾放一发宏大主礼花 + 副驾同步放一发浪漫偏爱礼花，左右对比立现！
-        const lx = -1.2 + Math.random() * 2.2;
-        const rx = 3.6 + Math.random() * 2.8;
-        const ly = 1.45 + Math.random() * 0.55;
-        const ry = 1.45 + Math.random() * 0.55;
-        engine.spawnBurst(lx, ly, 0.2);
-        engine.spawnBurst(rx, ry, 0.2);
-        sync.broadcast('burst', { x: lx, y: ly, z: 0.2 });
-        sync.broadcast('burst', { x: rx, y: ry, z: 0.2 });
+        // 主驾正中心 (~0.0) 放一发主驾礼花 + 副驾正中心 (~9.35) 放一发浪漫偏爱礼花，严丝合缝居中，绝不跨屏错位！
+        if (forceSide !== 'right') {
+          const lx = -1.1 + Math.random() * 2.0;
+          const ly = 1.45 + Math.random() * 0.55;
+          const lPick = engine.spawnBurst(lx, ly, 0.2);
+          sync.broadcast('burst', { x: lx, y: ly, z: 0.2, pick: lPick });
+        }
+        if (forceSide !== 'left') {
+          const rx = 8.15 + Math.random() * 2.4;
+          const ry = 1.45 + Math.random() * 0.55;
+          const rPick = engine.spawnBurst(rx, ry, 0.2);
+          sync.broadcast('burst', { x: rx, y: ry, z: 0.2, pick: rPick });
+        }
       } else {
         const wx = (Math.random() - 0.5) * 2.6;
         const wy = 0.9 + Math.random() * 1.15;
-        engine.spawnBurst(wx, wy, 0.2);
-        sync.broadcast('burst', { x: wx, y: wy, z: 0.2 });
+        const pick = engine.spawnBurst(wx, wy, 0.2);
+        sync.broadcast('burst', { x: wx, y: wy, z: 0.2, pick });
       }
     }
   }
 
   $('btn-fireworks').addEventListener('click', () => triggerLocalAndRemoteFirework(true));
-  $('btn-card-firework').addEventListener('click', () => triggerLocalAndRemoteFirework(true));
+  $('btn-card-firework').addEventListener('click', () => {
+    const isWide = ['left', 'right', 'preview'].includes(engine.viewMode);
+    if (isWide) {
+      triggerLocalAndRemoteFirework(false, 'right');
+      window.setTimeout(() => triggerLocalAndRemoteFirework(false, 'right'), 260);
+    } else {
+      triggerLocalAndRemoteFirework(true);
+    }
+  });
 
   $('select-view-mode').addEventListener('change', (e) => applyViewMode(e.target.value));
 
@@ -404,7 +425,7 @@ function main() {
     const utilBtn = $('btn-fullscreen');
     if (topBtn) {
       topBtn.classList.toggle('active', on);
-      topBtn.textContent = on ? '⛶ 退出全屏' : '⛶ 一键全屏';
+      topBtn.textContent = on ? '⛶ 退出全屏' : '⛶ 全屏';
     }
     if (headBtn) {
       headBtn.classList.toggle('active', on);
@@ -450,42 +471,26 @@ function main() {
   document.addEventListener('fullscreenchange', syncFullscreenButtons);
   document.addEventListener('webkitfullscreenchange', syncFullscreenButtons);
 
-  // 纯净画幅与自动闲置隐身（点纯净拍照时同步自动切入浏览器真全屏！）
+  // 一键隐藏/显示全部操作按键（主副驾双屏联动隐藏，面板打开时不乱自动消失）
   let pureMode = false;
-  let idleTimer = null;
 
-  function resetIdleTimer() {
-    document.body.classList.remove('ui-auto-idle');
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      if ($('modal-backdrop').classList.contains('hidden')) {
-        document.body.classList.add('ui-auto-idle');
-      }
-    }, 9000);
-  }
-
-  async function setPureMode(on) {
+  function applyLocalPureMode(on, showTip = true) {
     pureMode = on;
     document.body.classList.toggle('pure-shot-mode', pureMode);
     $('btn-wake-ui').classList.toggle('hidden', !pureMode);
-    if (pureMode) {
-      if (!getFullscreenElement() && isFullscreenSupported()) {
-        await enterFullscreen();
-        syncFullscreenButtons();
-      }
-      showToast('纯净全屏已开启：地址栏与面板均已收起，可直接实拍（点右下角恢复）');
+    if (pureMode && showTip) {
+      showToast('已隐藏全部操作按键（轻点夜空仍可放烟花 · 点右下角「👁 显示按键」恢复）', 2600);
     }
   }
 
-  $('btn-pure-toggle').addEventListener('click', () => setPureMode(true));
-  $('btn-wake-ui').addEventListener('click', () => {
-    setPureMode(false);
-    resetIdleTimer();
-  });
+  function setPureMode(on) {
+    applyLocalPureMode(on, true);
+    sync.broadcast('setPure', { on });
+  }
 
-  window.addEventListener('pointermove', resetIdleTimer, { passive: true });
-  window.addEventListener('pointerdown', resetIdleTimer, { passive: true });
-  resetIdleTimer();
+  $('btn-pure-toggle')?.addEventListener('click', () => setPureMode(true));
+  $('btn-console-hide')?.addEventListener('click', () => setPureMode(true));
+  $('btn-wake-ui')?.addEventListener('click', () => setPureMode(false));
 
   // 铭文定制弹窗
   function openModal() {
@@ -577,8 +582,8 @@ function main() {
       lastTapY = e.clientY;
 
       const [wx, wy, wz] = engine.screenToWorld(e.clientX, e.clientY);
-      engine.spawnBurst(wx, wy, wz);
-      sync.broadcast('burst', { x: wx, y: wy, z: wz });
+      const pick = engine.spawnBurst(wx, wy, wz);
+      sync.broadcast('burst', { x: wx, y: wy, z: wz, pick });
     }
   });
 
