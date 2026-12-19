@@ -2,10 +2,10 @@
  * 车载 3K OLED 双联屏光影装置 - Bento 座舱中控交互逻辑 (v2)
  */
 
-import { THEMES, SHAPES } from './presets.js?v=20261219v17';
-import { CarXmasEngine } from './gl-engine.js?v=20261219v17';
-import { CockpitAudio } from './audio.js?v=20261219v17';
-import { DualScreenSync, loadConfig, saveConfig } from './sync.js?v=20261219v17';
+import { THEMES, SHAPES } from './presets.js?v=20261219v20';
+import { CarXmasEngine } from './gl-engine.js?v=20261219v20';
+import { CockpitAudio } from './audio.js?v=20261219v20';
+import { DualScreenSync, loadConfig, saveConfig } from './sync.js?v=20261219v20';
 
 const $ = (id) => document.getElementById(id);
 

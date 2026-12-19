@@ -9,7 +9,7 @@ import {
   buildParticleBuffers,
   buildElsaSnowflakeLaceLines,
   rasterizeTextToPoints,
-} from './presets.js?v=20261219v17';
+} from './presets.js?v=20261219v20';
 import {
   TREE_VERT,
   TREE_FRAG,
@@ -21,7 +21,7 @@ import {
   BLOOM_PREFILTER_FRAG,
   BLOOM_BLUR_FRAG,
   COMPOSITE_FRAG,
-} from './shaders.js?v=20261219v17';
+} from './shaders.js?v=20261219v20';
 
 function compileShader(gl, type, src) {
   const sh = gl.createShader(type);
