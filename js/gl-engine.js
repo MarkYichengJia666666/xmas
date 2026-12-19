@@ -432,6 +432,7 @@ export class CarXmasEngine {
   }
 
   launchMortar(targetX, targetY, targetZ = 0.15, shellType = 'goldCascade', scale = 1.0, customStartX = null) {
+    const boostedScale = scale * 1.35;
     const startX = customStartX !== null ? customStartX : (targetX + (Math.random() - 0.5) * 0.45);
     const startY = -1.92;
     const flightDur = 0.50 + Math.random() * 0.14;
@@ -447,7 +448,7 @@ export class CarXmasEngine {
       wobblePhase: Math.random() * Math.PI * 2,
       spiralMode: shellType === 'snowflake' || shellType === 'fireflyBerry',
       shellType,
-      scale,
+      scale: boostedScale,
       trail,
     });
     this.callbacks.onSfx?.('launch');
@@ -733,9 +734,9 @@ export class CarXmasEngine {
     const startX = wx;
 
     if (wy > -1.35) {
-      this.launchMortar(wx, wy, wz, pick, 0.92, startX);
+      this.launchMortar(wx, wy, wz, pick, 1.42, startX);
     } else {
-      this.detonateShell(wx, wy, wz, pick, 0.88);
+      this.detonateShell(wx, wy, wz, pick, 1.38);
     }
     return pick;
   }

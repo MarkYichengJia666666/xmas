@@ -259,7 +259,7 @@ void main() {
   vec4 mv = u_view * vec4(a_posSize.xyz, 1.0);
   gl_Position = u_proj * mv;
   float dist = max(0.8, -mv.z);
-  gl_PointSize = clamp(a_posSize.w * (u_viewportH * 0.0068) / dist, 1.2, 76.0 * u_dpr);
+  gl_PointSize = clamp(a_posSize.w * (u_viewportH * 0.0095) / dist, 1.5, 96.0 * u_dpr);
   v_color = a_colAlpha.rgb;
   v_alpha = a_colAlpha.a;
 }
