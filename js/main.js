@@ -427,13 +427,20 @@ function main() {
       return;
     }
     if (!isFullscreenSupported()) {
-      showToast('当前环境不支持网页全屏（若在理想 App/微信内，请发送到车机自带浏览器打开）', 4200);
+      document.body.classList.add('pure-shot-mode');
+      pureMode = true;
+      $('btn-wake-ui').classList.remove('hidden');
+      showToast('已隐藏网页菜单！请点击副驾浏览器地址栏右侧自带的「全屏」图标收起地址栏', 4500);
       return;
     }
     const ok = await enterFullscreen();
     syncFullscreenButtons();
     if (!ok) {
-      showToast('未能触发网页全屏：请确认已在 P 挡车机自带浏览器打开，并在车机「设置→显示→中控屏布局」开启全屏', 4500);
+      // 理想双屏同开 Chromium 时，第二块屏可能被单实例 Fullscreen 锁拦截（同 tank-laoqu 双屏源码机制）
+      document.body.classList.add('pure-shot-mode');
+      pureMode = true;
+      $('btn-wake-ui').classList.remove('hidden');
+      showToast('网页菜单已自动隐藏！请点副驾浏览器顶部地址栏右侧自带的「全屏」图标', 4800);
     }
   }
 
