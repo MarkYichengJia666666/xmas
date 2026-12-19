@@ -74,6 +74,7 @@ export function loadConfig() {
     title: '星 河 入 座 舱',
     subtitle: '窗外京城风雪 · 窗内一方暖境',
     fireworkText: '平安喜乐',
+    rightText: '圣诞快乐',
     codriverTo: 'CO-DRIVER · 副驾专属铭牌',
     codriverNote: '凛冬雪落长街，幸有一方温暖座舱，陪你奔赴每一程有光的归途。',
     theme: 'starRingAmber',
@@ -115,6 +116,7 @@ export function saveConfig(cfg) {
   params.set('title', cfg.title);
   params.set('subtitle', cfg.subtitle);
   params.set('fireworkText', cfg.fireworkText);
+  params.set('rightText', cfg.rightText);
   params.set('codriverTo', cfg.codriverTo);
   params.set('codriverNote', cfg.codriverNote);
 

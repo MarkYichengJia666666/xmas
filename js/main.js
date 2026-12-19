@@ -82,7 +82,7 @@ function main() {
       const scattered = engine.toggleScatter(payload.val);
       syncScatterButtonUI(scattered);
     } else if (type === 'fireworkShow') {
-      engine.triggerFireworkShow(payload.text || cfg.fireworkText, payload.at || Date.now());
+      engine.triggerFireworkShow(payload.leftText || payload.text || cfg.fireworkText, payload.rightText || cfg.rightText, payload.at || Date.now());
     } else if (type === 'burst') {
       engine.spawnBurst(payload.x, payload.y, payload.z ?? 0.2, payload.pick || null);
     } else if (type === 'setPure') {
@@ -209,6 +209,10 @@ function main() {
     }
     $('hero-title').textContent = cfg.title || '星 河 入 座 舱';
     $('hero-subtitle').textContent = cfg.subtitle || '';
+    const leftEl = $('side-text-left');
+    const rightEl = $('side-text-right');
+    if (leftEl) leftEl.textContent = cfg.fireworkText || '';
+    if (rightEl) rightEl.textContent = cfg.rightText || '';
     $('codriver-to').textContent = cfg.codriverTo || 'CO-DRIVER · 副驾专属铭牌';
     $('codriver-note').textContent = cfg.codriverNote || '';
     $('xmas-countdown').textContent = getCountdownBadge();
@@ -301,8 +305,8 @@ function main() {
   function triggerLocalAndRemoteFirework(fullShow = true, forceSide = null) {
     if (fullShow) {
       const startAt = Date.now() + 60;
-      engine.triggerFireworkShow(cfg.fireworkText, startAt);
-      sync.broadcast('fireworkShow', { text: cfg.fireworkText, at: startAt });
+      engine.triggerFireworkShow(cfg.fireworkText, cfg.rightText, startAt);
+      sync.broadcast('fireworkShow', { leftText: cfg.fireworkText, rightText: cfg.rightText, at: startAt });
     } else {
       const isWide = ['left', 'right', 'preview'].includes(engine.viewMode);
       if (isWide) {
@@ -510,6 +514,7 @@ function main() {
     $('inp-title').value = cfg.title;
     $('inp-subtitle').value = cfg.subtitle;
     $('inp-firework').value = cfg.fireworkText;
+    if ($('inp-right-text')) $('inp-right-text').value = cfg.rightText || '圣诞快乐';
     $('inp-codriver-to').value = cfg.codriverTo;
     $('inp-codriver-note').value = cfg.codriverNote;
     $('modal-backdrop').classList.remove('hidden');
@@ -524,6 +529,7 @@ function main() {
     cfg.title = $('inp-title').value.trim() || '星 河 入 座 舱';
     cfg.subtitle = $('inp-subtitle').value.trim();
     cfg.fireworkText = $('inp-firework').value.trim() || '平安喜乐';
+    cfg.rightText = $('inp-right-text')?.value.trim() ?? '圣诞快乐';
     cfg.codriverTo = $('inp-codriver-to').value.trim() || 'CO-DRIVER · 副驾专属铭牌';
     cfg.codriverNote = $('inp-codriver-note').value.trim();
     applyTextConfigToDOM();
