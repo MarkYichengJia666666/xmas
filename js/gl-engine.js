@@ -745,7 +745,7 @@ export class CarXmasEngine {
    * 高定双层描边 + 垂落流金火星文字礼花（永远正对当前相机屏幕，不随视角转动歪斜）
    */
   spawnTextFirework(text, screenFracX = 0.22, screenFracY = 0.36, scale = 1.05) {
-    const pts = rasterizeTextToPoints(text, 3000);
+    const pts = rasterizeTextToPoints(text, 1100);
     const accentC = this.targetTheme.palette[1];
 
     const rw = Math.max(1, this.canvas.clientWidth || window.innerWidth);
