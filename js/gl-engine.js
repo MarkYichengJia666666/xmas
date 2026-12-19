@@ -10,7 +10,7 @@ import {
   buildElsaSnowflakeLaceLines,
   buildChristmasSkyArt,
   rasterizeTextToPoints,
-} from './presets.js?v=20261219v23';
+} from './presets.js?v=20261219v24';
 import {
   TREE_VERT,
   TREE_FRAG,
@@ -22,7 +22,7 @@ import {
   BLOOM_PREFILTER_FRAG,
   BLOOM_BLUR_FRAG,
   COMPOSITE_FRAG,
-} from './shaders.js?v=20261219v23';
+} from './shaders.js?v=20261219v24';
 
 function compileShader(gl, type, src) {
   const sh = gl.createShader(type);
@@ -747,7 +747,7 @@ export class CarXmasEngine {
    * 高定双层描边 + 垂落流金火星文字礼花（永远正对当前相机屏幕，不随视角转动歪斜）
    */
   spawnTextFirework(text, screenFracX = 0.22, screenFracY = 0.36, scale = 1.05) {
-    const pts = rasterizeTextToPoints(text, 2200);
+    const pts = rasterizeTextToPoints(text, 1600);
     const accentC = this.targetTheme.palette[1];
 
     const rw = Math.max(1, this.canvas.clientWidth || window.innerWidth);
@@ -787,14 +787,14 @@ export class CarXmasEngine {
         ty,
         tz,
         isEdge: p.isEdge,
-        dripDelay: 4.8 + Math.random() * 1.4,
-        size: p.isEdge ? (3.05 + Math.random() * 0.65) : (2.65 + Math.random() * 0.65),
+        dripDelay: 2.4 + Math.random() * 0.9,
+        size: p.isEdge ? (2.05 + Math.random() * 0.55) : (1.45 + Math.random() * 0.45),
         r: c[0],
         g: c[1],
         b: c[2],
         phase: Math.random() * Math.PI * 2,
         age: 0,
-        life: 7.4 + Math.random() * 1.2,
+        life: 4.5 + Math.random() * 0.8,
       });
 
       if (p.isEdge && i % 28 === 0) {
@@ -1247,8 +1247,8 @@ export class CarXmasEngine {
           p.ty -= dt * 0.28;
           p.tx += Math.sin(p.age * 3.0 + p.phase) * dt * 0.08;
         }
-        const shimmer = 0.88 + 0.18 * Math.sin(p.age * 7.5 + p.phase);
-        const alpha = Math.sin(Math.min(1.0, t * 7.0) * Math.PI * 0.5) * (1.0 - Math.pow(Math.max(0, (t - 0.78) / 0.22), 1.6));
+        const shimmer = 0.84 + 0.24 * Math.sin(p.age * 8.5 + p.phase);
+        const alpha = Math.sin(Math.min(1.0, t * 6.5) * Math.PI * 0.5) * (1.0 - Math.pow(Math.max(0, (t - 0.62) / 0.38), 1.7));
         writePoint(p.x, p.y, p.z, p.size * shimmer, p.r * shimmer, p.g * shimmer, p.b * shimmer, Math.max(0, alpha));
       }
     }

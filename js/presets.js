@@ -599,13 +599,13 @@ export function rasterizeTextToPoints(text, maxPoints = 3200) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const fontSize = clean.length <= 4 ? 156 : clean.length <= 8 ? 112 : 82;
-  ctx.font = `900 ${fontSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+  const fontSize = clean.length <= 4 ? 148 : clean.length <= 8 ? 104 : 76;
+  ctx.font = `600 ${fontSize}px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 9;
+  ctx.lineWidth = 4;
   ctx.lineJoin = 'round';
   ctx.strokeText(clean, canvas.width / 2, canvas.height / 2);
   ctx.fillStyle = '#ffffff';
@@ -636,7 +636,7 @@ export function rasterizeTextToPoints(text, maxPoints = 3200) {
   const fills = candidates.filter((c) => !c.isEdge);
   const picked = [];
 
-  const edgeQuota = Math.min(edges.length, Math.floor(maxPoints * 0.28));
+  const edgeQuota = Math.min(edges.length, Math.floor(maxPoints * 0.62));
   for (let i = 0; i < edgeQuota; i++) {
     picked.push(edges[Math.floor((i / edgeQuota) * edges.length)]);
   }
