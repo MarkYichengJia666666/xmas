@@ -10,7 +10,7 @@ import {
   buildElsaSnowflakeLaceLines,
   buildChristmasSkyArt,
   rasterizeTextToPoints,
-} from './presets.js?v=20261219v24';
+} from './presets.js?v=20261219v25';
 import {
   TREE_VERT,
   TREE_FRAG,
@@ -22,7 +22,7 @@ import {
   BLOOM_PREFILTER_FRAG,
   BLOOM_BLUR_FRAG,
   COMPOSITE_FRAG,
-} from './shaders.js?v=20261219v24';
+} from './shaders.js?v=20261219v25';
 
 function compileShader(gl, type, src) {
   const sh = gl.createShader(type);
@@ -1100,7 +1100,11 @@ export class CarXmasEngine {
     const pegasusFracX = ((tSec * 0.065) % 1.18) - 0.09;
     const pegasusFracY = 0.19 + Math.sin(tSec * 1.45) * 0.032;
     const [pegX, pegY, pegZ] = this.screenToWorld(rw * pegasusFracX, rh * pegasusFracY);
-    const [bellX, bellY, bellZ] = this.screenToWorld(rw * 0.84, rh * 0.20 + Math.sin(tSec * 1.1) * 8);
+
+    // 圣诞双铃铛随风轻盈飘荡（柔和 8 字轨迹 + 轻微摇曳）
+    const bellFracX = 0.78 + Math.sin(tSec * 0.34) * 0.10 + Math.cos(tSec * 0.19) * 0.04;
+    const bellFracY = 0.22 + Math.sin(tSec * 0.52 + 0.8) * 0.065;
+    const [bellX, bellY, bellZ] = this.screenToWorld(rw * bellFracX, rh * bellFracY);
 
     // 飞翔天马身后拖曳细碎星尘
     if (Math.random() < 0.75) {
@@ -1254,11 +1258,15 @@ export class CarXmasEngine {
     }
 
     // 6) 追加绘制高密度发光粒子版「飞翔圣诞天马」与「圣诞双铃铛蝴蝶结」
-    const appendMascot = (pts, cx, cy, cz, scaleMult, shimmerPhase) => {
+    const appendMascot = (pts, cx, cy, cz, scaleMult, shimmerPhase, tiltRad = 0.0) => {
+      const ct = Math.cos(tiltRad);
+      const st = Math.sin(tiltRad);
       for (let i = 0; i < pts.length; i++) {
         const pt = pts[i];
-        const lx = pt.x * scaleMult;
-        const ly = pt.y * scaleMult;
+        const rx = pt.x * ct - pt.y * st;
+        const ry = pt.x * st + pt.y * ct;
+        const lx = rx * scaleMult;
+        const ly = ry * scaleMult;
         const wx = cx + camRx * lx + camUx * ly;
         const wy = cy + camRy * lx + camUy * ly;
         const wz = cz + camRz * lx + camUz * ly;
@@ -1267,8 +1275,8 @@ export class CarXmasEngine {
       }
     };
     if (this.skyArt) {
-      appendMascot(this.skyArt.pegasus, pegX, pegY, pegZ, 1.0, 0.0);
-      appendMascot(this.skyArt.bells, bellX, bellY, bellZ, 0.9, 1.8);
+      appendMascot(this.skyArt.pegasus, pegX, pegY, pegZ, 1.0, 0.0, Math.sin(tSec * 1.45) * 0.08);
+      appendMascot(this.skyArt.bells, bellX, bellY, bellZ, 0.9, 1.8, Math.sin(tSec * 0.85) * 0.16);
     }
 
     this.activeLineVerts = lineVertCursor;
