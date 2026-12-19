@@ -237,9 +237,7 @@ function main() {
     refreshShapeTiles();
 
     if (mode === 'left') {
-      showToast('主驾左屏已锁定：点左屏放主驾礼花，点「一键隐藏按键」主副驾同时清爽隐身');
-    } else if (mode === 'right') {
-      showToast('副驾右屏已锁定：点右屏放副驾浪漫礼花，与主驾跨屏同步');
+      showToast('已切换「副驾专属」模式：专属视角与烟花已就绪');
     } else if (mode === 'preview') {
       showToast('已切换 32:9 双联屏全景拼接预览');
     }
@@ -267,7 +265,7 @@ function main() {
   applyThemeUI(cfg.theme);
   refreshShapeTiles();
   applyTextConfigToDOM();
-  if (['single', 'left', 'right', 'preview'].includes(initialRole)) {
+  if (['single', 'left', 'preview'].includes(initialRole)) {
     applyViewMode(initialRole);
   }
 
