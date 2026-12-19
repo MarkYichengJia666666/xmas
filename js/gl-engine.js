@@ -923,7 +923,7 @@ export class CarXmasEngine {
         { at: startAtWall + 300,  fn: () => this.launchMortar(3.35,  1.75, -0.2, 'goldCascade', 1.02) },
         { at: startAtWall + 580,  fn: () => this.launchMortar(0.0,   2.05, -0.2, 'saturn',      0.98) },
         { at: startAtWall + 1150, fn: () => this.launchMortar(0.0,   1.22, 0.1,  'goldCascade', 1.12) },
-        { at: startAtWall + 1720, fn: () => this.spawnTextFirework(blessingText, 0.0, 1.18, 1.22) },
+        { at: startAtWall + 1720, fn: () => { this.spawnTextFirework(leftText, 0.22, 0.36, 1.05); this.spawnTextFirework(rightText, 0.78, 0.36, 1.05); } },
         { at: startAtWall + 2650, fn: () => this.launchMortar(-2.55, 2.1,  -0.25,'goldCascade', 1.08) },
         { at: startAtWall + 2880, fn: () => this.launchMortar(2.55,  2.1,  -0.25,'goldCascade', 1.08) },
       ];
