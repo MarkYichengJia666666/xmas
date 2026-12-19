@@ -52,10 +52,7 @@ function main() {
   } catch (_e) {}
   const initialRole = urlQuery.get('role') || savedTabRole || 'single';
 
-  const audio = new CockpitAudio(() => {
-    triggerLocalAndRemoteFirework(false);
-    showToast('👏 感应到拍手声！已发射专属礼花', 1500);
-  });
+  const audio = new CockpitAudio();
 
   const engine = new CarXmasEngine(canvas, {
     onSfx: (type) => audio.playSfx(type),
@@ -357,17 +354,6 @@ function main() {
     showToast(`切换曲目：${name}`);
   });
 
-  $('btn-clap').addEventListener('click', async () => {
-    const res = await audio.toggleMicClap();
-    $('btn-clap').classList.toggle('active', res.active);
-    $('clap-title').textContent = res.active ? '👏 正在听拍手' : '👏 拍手放烟花';
-    $('clap-sub').textContent = res.active ? '拍一下手即炸烟花' : '点击开启麦克风感应';
-    if (!res.active && $('clap-meter-bar')) {
-      $('clap-meter-bar').style.width = '0%';
-    }
-    showToast(res.msg, 3200);
-  });
-
   // 车机 Chromium / WebKit 全兼容全屏引擎（对齐 livis.shop 与 zwxll 全套标准 + webkit 前缀）
   function getFullscreenElement() {
     return (
@@ -619,15 +605,11 @@ function main() {
 
   window.addEventListener('resize', () => engine.resize());
 
-  const clapBarEl = $('clap-meter-bar');
   let lastTime = performance.now();
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
     const pulse = audio.update(dt);
-    if (audio.micActive && clapBarEl) {
-      clapBarEl.style.width = `${Math.min(100, Math.round(pulse * 100))}%`;
-    }
     engine.render(dt, pulse);
     requestAnimationFrame(frame);
   }

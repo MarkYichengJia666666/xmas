@@ -540,6 +540,10 @@ select {
   margin-top: 3px;
 }
 
+.action-bento-row.single-col {
+  grid-template-columns: 1fr;
+}
+
 .fw-style-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
