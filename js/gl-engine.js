@@ -947,12 +947,16 @@ export class CarXmasEngine {
       };
       const p0 = unproj(-1.0);
       const p1 = unproj(1.0);
+      const dx = p1[0] - p0[0];
+      const dy = p1[1] - p0[1];
       const dz = p1[2] - p0[2];
-      const t = Math.abs(dz) > 1e-6 ? (targetZ - p0[2]) / dz : 0.5;
+      const len = Math.hypot(dx, dy, dz) || 1.0;
+      // 沿当前相机视线的固定前方距离发射，无论 360° 怎么旋转视角，侧面与角落点击都 100% 精准炸在眼前
+      const rayDist = 6.8 * this.zoom;
       return [
-        p0[0] + (p1[0] - p0[0]) * t,
-        p0[1] + (p1[1] - p0[1]) * t,
-        targetZ,
+        p0[0] + (dx / len) * rayDist,
+        p0[1] + (dy / len) * rayDist,
+        p0[2] + (dz / len) * rayDist,
       ];
     }
 
