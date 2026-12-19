@@ -295,8 +295,10 @@ export class CarXmasEngine {
   }
 
   resize() {
-    const cssW = Math.max(1, window.innerWidth);
-    const cssH = Math.max(1, window.innerHeight);
+    const cssW = Math.max(1, this.canvas.clientWidth || window.innerWidth);
+    const cssH = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+    this.cssW = cssW;
+    this.cssH = cssH;
     this.dpr = Math.min(window.devicePixelRatio || 1, Math.min(this.quality.maxDpr, this.dynamicDprCap));
 
     const w = Math.max(2, Math.round(cssW * this.dpr));
@@ -1129,6 +1131,11 @@ export class CarXmasEngine {
   }
 
   render(dt, audioPulse = 0) {
+    const cw = this.canvas.clientWidth;
+    const ch = this.canvas.clientHeight;
+    if (cw > 0 && ch > 0 && (cw !== this.cssW || ch !== this.cssH)) {
+      this.resize();
+    }
     const gl = this.gl;
     const wallNow = Date.now();
     const wallSec = (wallNow % 86400000) / 1000.0;

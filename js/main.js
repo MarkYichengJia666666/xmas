@@ -2,10 +2,10 @@
  * 车载 3K OLED 双联屏光影装置 - Bento 座舱中控交互逻辑 (v2)
  */
 
-import { THEMES, SHAPES } from './presets.js';
-import { CarXmasEngine } from './gl-engine.js';
-import { CockpitAudio } from './audio.js';
-import { DualScreenSync, loadConfig, saveConfig } from './sync.js';
+import { THEMES, SHAPES } from './presets.js?v=20261219fs';
+import { CarXmasEngine } from './gl-engine.js?v=20261219fs';
+import { CockpitAudio } from './audio.js?v=20261219fs';
+import { DualScreenSync, loadConfig, saveConfig } from './sync.js?v=20261219fs';
 
 const $ = (id) => document.getElementById(id);
 
@@ -160,8 +160,8 @@ function main() {
     const guideText = $('touch-guide-text');
     if (guideText) {
       guideText.textContent = isWide
-        ? `👆 点左屏放主驾大气礼花 · 点右屏放副驾浪漫偏爱礼花（${meta.dual}）`
-        : `👆 轻点夜空任意处：指尖发射「${meta.short}」礼花 · 左右拖拽可 360° 环视`;
+        ? `👆 点左屏放主驾礼花 · 点右屏放副驾礼花 · 双击夜空切换全屏`
+        : `👆 轻点夜空发射「${meta.short}」礼花 · 双击夜空切换全屏 · 左右拖拽环视`;
     }
   }
 
@@ -212,6 +212,9 @@ function main() {
   function applyViewMode(mode) {
     engine.setViewMode(mode);
     $('select-view-mode').value = mode;
+    document.querySelectorAll('.role-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.role === mode);
+    });
 
     const isRight = mode === 'right';
     const isPreview = mode === 'preview';
@@ -225,13 +228,17 @@ function main() {
     refreshShapeTiles();
 
     if (mode === 'left') {
-      showToast('主驾左屏就绪：副驾打开同网址选「副驾右半幅」即刻组成 32:9 全景');
+      showToast('主驾左屏就绪：副驾点「副驾右屏」+ 右上角「一键全屏」即刻组成 32:9 全景');
     } else if (mode === 'right') {
-      showToast('副驾右屏就绪：已自动静音防回声，跨屏流星与礼花已锁定同步');
+      showToast('副驾右屏就绪：点右上角「⛶ 一键全屏」即可隐藏浏览器地址栏');
     } else if (mode === 'preview') {
       showToast('已切换 32:9 双联屏全景拼接预览');
     }
   }
+
+  document.querySelectorAll('.role-pill').forEach((btn) => {
+    btn.addEventListener('click', () => applyViewMode(btn.dataset.role));
+  });
 
   // 折叠与展开左侧中控坞
   const consoleEl = $('bento-console');
@@ -324,17 +331,119 @@ function main() {
     showToast(res.msg, 3200);
   });
 
-  $('btn-fullscreen').addEventListener('click', () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {
-        showToast('请点击车机浏览器右上角自带全屏图标进入沉浸显示');
-      });
-    } else {
-      document.exitFullscreen?.();
-    }
-  });
+  // 车机 Chromium / WebKit 全兼容全屏引擎（对齐 livis.shop 与 zwxll 全套标准 + webkit 前缀）
+  function getFullscreenElement() {
+    return (
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement ||
+      null
+    );
+  }
 
-  // 纯净画幅与自动闲置隐身
+  function isFullscreenSupported() {
+    const el = document.documentElement;
+    if (!el) return false;
+    if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled !== true) {
+      return false;
+    }
+    return !!(
+      el.requestFullscreen ||
+      el.webkitRequestFullscreen ||
+      el.webkitRequestFullScreen ||
+      el.mozRequestFullScreen ||
+      el.msRequestFullscreen
+    );
+  }
+
+  async function enterFullscreen() {
+    if (getFullscreenElement()) return true;
+    const candidates = [document.documentElement, document.body];
+    for (const el of candidates) {
+      if (!el) continue;
+      const fn =
+        el.requestFullscreen ||
+        el.webkitRequestFullscreen ||
+        el.webkitRequestFullScreen ||
+        el.mozRequestFullScreen ||
+        el.msRequestFullscreen;
+      if (typeof fn === 'function') {
+        try {
+          await fn.call(el);
+          return true;
+        } catch (_err) {
+          // 继续尝试下一个节点
+        }
+      }
+    }
+    return false;
+  }
+
+  async function exitFullscreen() {
+    if (!getFullscreenElement()) return true;
+    const fn =
+      document.exitFullscreen ||
+      document.webkitExitFullscreen ||
+      document.webkitCancelFullScreen ||
+      document.mozCancelFullScreen ||
+      document.msExitFullscreen;
+    if (typeof fn !== 'function') return false;
+    try {
+      await fn.call(document);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function syncFullscreenButtons() {
+    const on = !!getFullscreenElement();
+    const topBtn = $('btn-top-fullscreen');
+    const headBtn = $('btn-console-fullscreen');
+    const utilBtn = $('btn-fullscreen');
+    if (topBtn) {
+      topBtn.classList.toggle('active', on);
+      topBtn.textContent = on ? '⛶ 退出全屏' : '⛶ 一键全屏';
+    }
+    if (headBtn) {
+      headBtn.classList.toggle('active', on);
+      headBtn.textContent = on ? '退出全屏' : '⛶ 全屏';
+    }
+    if (utilBtn) {
+      utilBtn.classList.toggle('active', on);
+      utilBtn.textContent = on ? '⛶ 退出全屏' : '⛶ 全屏显示';
+    }
+    // 车机地址栏收起动画期间多帧重算 3K 视口尺寸，杜绝底部黑边
+    engine.resize();
+    window.setTimeout(() => engine.resize(), 120);
+    window.setTimeout(() => engine.resize(), 360);
+  }
+
+  async function toggleFullscreen() {
+    if (getFullscreenElement()) {
+      await exitFullscreen();
+      syncFullscreenButtons();
+      return;
+    }
+    if (!isFullscreenSupported()) {
+      showToast('当前环境不支持网页全屏（若在理想 App/微信内，请发送到车机自带浏览器打开）', 4200);
+      return;
+    }
+    const ok = await enterFullscreen();
+    syncFullscreenButtons();
+    if (!ok) {
+      showToast('未能触发网页全屏：请确认已在 P 挡车机自带浏览器打开，并在车机「设置→显示→中控屏布局」开启全屏', 4500);
+    }
+  }
+
+  $('btn-top-fullscreen')?.addEventListener('click', toggleFullscreen);
+  $('btn-console-fullscreen')?.addEventListener('click', toggleFullscreen);
+  $('btn-fullscreen')?.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreenButtons);
+  document.addEventListener('webkitfullscreenchange', syncFullscreenButtons);
+
+  // 纯净画幅与自动闲置隐身（点纯净拍照时同步自动切入浏览器真全屏！）
   let pureMode = false;
   let idleTimer = null;
 
@@ -348,11 +457,17 @@ function main() {
     }, 9000);
   }
 
-  function setPureMode(on) {
+  async function setPureMode(on) {
     pureMode = on;
     document.body.classList.toggle('pure-shot-mode', pureMode);
     $('btn-wake-ui').classList.toggle('hidden', !pureMode);
-    if (pureMode) showToast('纯净画幅已开启：全部面板已隐身，适合实拍出片');
+    if (pureMode) {
+      if (!getFullscreenElement() && isFullscreenSupported()) {
+        await enterFullscreen();
+        syncFullscreenButtons();
+      }
+      showToast('纯净全屏已开启：地址栏与面板均已收起，可直接实拍（点右下角恢复）');
+    }
   }
 
   $('btn-pure-toggle').addEventListener('click', () => setPureMode(true));
@@ -416,9 +531,10 @@ function main() {
     triggerLocalAndRemoteFirework(true);
   });
 
-  // 画布拖拽运镜 + 轻点发射升空金柳礼花弹
+  // 画布拖拽运镜 + 轻点发射礼花弹 + 双击空白夜空切换全屏（与车机双屏竞品手势一致）
   let dragging = false;
   let downX = 0, downY = 0, lastX = 0, lastY = 0, movedDist = 0;
+  let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
     dragging = true;
@@ -443,6 +559,16 @@ function main() {
     if (!dragging) return;
     dragging = false;
     if (movedDist < 10 && Math.hypot(e.clientX - downX, e.clientY - downY) < 10) {
+      const nowTap = performance.now();
+      if (nowTap - lastTapTime < 310 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 36) {
+        lastTapTime = 0;
+        toggleFullscreen();
+        return;
+      }
+      lastTapTime = nowTap;
+      lastTapX = e.clientX;
+      lastTapY = e.clientY;
+
       const [wx, wy, wz] = engine.screenToWorld(e.clientX, e.clientY);
       engine.spawnBurst(wx, wy, wz);
       sync.broadcast('burst', { x: wx, y: wy, z: wz });
@@ -458,7 +584,7 @@ function main() {
     if (!$('modal-backdrop').classList.contains('hidden')) return;
     const k = e.key.toLowerCase();
     if (k === 'h') setPureMode(!pureMode);
-    else if (k === 'f') $('btn-fullscreen').click();
+    else if (k === 'f') toggleFullscreen();
     else if (k === 'm') $('btn-music').click();
     else if (k === 'n') $('btn-next-song').click();
     else if (k === 'x') setScatterMode(engine.scatterTarget < 0.5);
