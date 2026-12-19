@@ -4,29 +4,36 @@
  */
 
 const NOTE_FREQ = {
-  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+  D3: 146.83, E3: 164.81, Fs3: 185.00, G3: 196.00, A3: 220.00, B3: 246.94,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, A4: 440.00, B4: 493.88,
   C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, B5: 987.77, C6: 1046.50,
 };
 
 export const SONGS = [
   {
-    name: '💃 All I Want For Christmas · 欢快圣诞',
-    bpm: 150,
+    name: '🎧 Last Christmas · 流行圣诞电钢',
+    bpm: 108,
+    hasBell: true,
     notes: [
-      ['G4', 0.5], ['B4', 0.5], ['D5', 0.5], ['Fs5', 0.5], ['G5', 1], ['Fs5', 0.5], ['E5', 0.5], ['D5', 1.5],
-      ['A4', 0.5], ['B4', 0.5], ['C5', 0.5], ['E5', 0.5], ['D5', 1], ['C5', 0.5], ['B4', 0.5], ['A4', 1.5],
-      ['G4', 0.5], ['B4', 0.5], ['D5', 0.5], ['Fs5', 0.5], ['G5', 1], ['A5', 0.5], ['G5', 0.5], ['Fs5', 1], ['E5', 1],
-      ['D5', 1], ['E5', 0.5], ['D5', 0.5], ['B4', 1], ['G4', 2],
+      ['E5', 1, ['D3', 'A3', 'Fs4']], ['E5', 0.5], ['D5', 1.5], ['A4', 0.5],
+      ['E5', 0.5], ['E5', 0.5], ['Fs5', 0.5], ['D5', 2, ['D3', 'A3', 'Fs4']],
+      ['B4', 0.5, ['B3', 'Fs4']], ['B4', 0.5], ['E5', 0.5], ['E5', 0.5],
+      ['Fs5', 0.5], ['D5', 1.5], ['B4', 0.5], ['C5', 0.5], ['D5', 0.5], ['C5', 0.5], ['B4', 1.5, ['B3', 'D4', 'Fs4']],
+      ['Fs5', 1, ['E3', 'B3', 'G4']], ['Fs5', 0.5], ['E5', 1.5], ['B4', 0.5],
+      ['G5', 0.5], ['Fs5', 0.5], ['E5', 0.5], ['D5', 2, ['G3', 'D4', 'B4']],
+      ['D5', 0.5, ['A3', 'E4', 'A4']], ['E5', 0.5], ['Fs5', 0.5], ['E5', 0.5],
+      ['D5', 1], ['B4', 1], ['A4', 2, ['A3', 'E4', 'G4']],
     ],
   },
   {
-    name: '🎧 Last Christmas · 流行圣诞夜',
-    bpm: 112,
+    name: '💃 All I Want For Christmas · 欢快圣诞',
+    bpm: 150,
+    hasBell: true,
     notes: [
-      ['E5', 1], ['E5', 0.5], ['D5', 1.5], ['A4', 0.5], ['E5', 0.5], ['E5', 0.5], ['Fs5', 0.5], ['D5', 2],
-      ['B4', 0.5], ['B4', 0.5], ['E5', 0.5], ['E5', 0.5], ['Fs5', 0.5], ['D5', 1.5], ['B4', 0.5], ['C5', 0.5], ['D5', 0.5], ['C5', 0.5], ['B4', 1.5],
-      ['Fs5', 1], ['Fs5', 0.5], ['E5', 1.5], ['B4', 0.5], ['G5', 0.5], ['Fs5', 0.5], ['E5', 0.5], ['D5', 2],
-      ['D5', 0.5], ['E5', 0.5], ['Fs5', 0.5], ['E5', 0.5], ['D5', 1], ['B4', 1], ['A4', 2],
+      ['G4', 0.5, ['G3', 'D4', 'B4']], ['B4', 0.5], ['D5', 0.5], ['Fs5', 0.5], ['G5', 1], ['Fs5', 0.5], ['E5', 0.5], ['D5', 1.5, ['G3', 'D4']],
+      ['A4', 0.5, ['E3', 'B3', 'G4']], ['B4', 0.5], ['C5', 0.5], ['E5', 0.5], ['D5', 1], ['C5', 0.5], ['B4', 0.5], ['A4', 1.5, ['D3', 'A3', 'Fs4']],
+      ['G4', 0.5, ['G3', 'D4', 'B4']], ['B4', 0.5], ['D5', 0.5], ['Fs5', 0.5], ['G5', 1], ['A5', 0.5], ['G5', 0.5], ['Fs5', 1, ['E3', 'B3']], ['E5', 1],
+      ['D5', 1, ['D3', 'A3', 'Fs4']], ['E5', 0.5], ['D5', 0.5], ['B4', 1], ['G4', 2, ['G3', 'D4', 'B4']],
     ],
   },
   {
@@ -148,12 +155,18 @@ export class CockpitAudio {
     const step = () => {
       if (!this.enabled) return;
       const song = SONGS[this.songIdx];
-      const [noteName, beats] = song.notes[this.noteCursor % song.notes.length];
+      const [noteName, beats, chord] = song.notes[this.noteCursor % song.notes.length];
       this.noteCursor++;
 
       const durSec = (60 / song.bpm) * beats;
       if (!this.roleMuted) {
         this._playCelestaNote(NOTE_FREQ[noteName] || 523.25, durSec);
+        if (Array.isArray(chord)) {
+          chord.forEach((cn, idx) => {
+            if (NOTE_FREQ[cn]) this._playWarmPadNote(NOTE_FREQ[cn], durSec * 1.9, idx === 0 ? 0.14 : 0.08);
+          });
+          if (song.hasBell) this._playSleighBell();
+        }
       }
       this.beatPulse = Math.min(1.0, this.beatPulse + 0.55);
       this.timerId = window.setTimeout(step, durSec * 1000);
@@ -201,6 +214,41 @@ export class CockpitAudio {
     osc2.start(now);
     osc1.stop(now + durSec * 1.5 + 0.1);
     osc2.stop(now + 0.3);
+  }
+
+  _playWarmPadNote(freq, durSec, peak = 0.11) {
+    const ctx = this._ensureCtx();
+    if (!ctx || this.roleMuted) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + Math.max(0.75, durSec));
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + Math.max(0.8, durSec) + 0.08);
+  }
+
+  _playSleighBell() {
+    const ctx = this._ensureCtx();
+    if (!ctx || this.roleMuted) return;
+    const now = ctx.currentTime;
+    [3200, 4450].forEach((f) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now);
+      g.gain.setValueAtTime(0.025, now);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.11);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    });
   }
 
   playSfx(type) {
