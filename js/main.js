@@ -284,6 +284,20 @@ function main() {
     triggerLocalAndRemoteFirework(false);
   });
 
+  function selectFireworkStyle(shellId) {
+    engine.setPreferredShell(shellId);
+    document.querySelectorAll('.fw-style-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.shell === shellId);
+    });
+    if (shellId !== 'auto') {
+      triggerLocalAndRemoteFirework(false);
+    }
+  }
+
+  document.querySelectorAll('.fw-style-pill').forEach((btn) => {
+    btn.addEventListener('click', () => selectFireworkStyle(btn.dataset.shell));
+  });
+
   function triggerLocalAndRemoteFirework(fullShow = true, forceSide = null) {
     if (fullShow) {
       const startAt = Date.now() + 60;
@@ -583,6 +597,12 @@ function main() {
     if (!$('modal-backdrop').classList.contains('hidden')) return;
     const k = e.key.toLowerCase();
     if (k === 'h') setPureMode(!pureMode);
+    else if (k === '1') selectFireworkStyle('auto');
+    else if (k === '2') selectFireworkStyle('goldCascade');
+    else if (k === '3') selectFireworkStyle('skyBow');
+    else if (k === '4') selectFireworkStyle('snowflake');
+    else if (k === '5') selectFireworkStyle('butterflySwarm');
+    else if (k === '6') selectFireworkStyle('meteorShower');
     else if (k === 'f') toggleFullscreen();
     else if (k === 'm') $('btn-music').click();
     else if (k === 'n') $('btn-next-song').click();

@@ -88,6 +88,38 @@ export const THEMES = [
     starColor: [4.1, 3.2, 4.8],
     ringColor: [2.8, 1.9, 3.9],
   },
+  {
+    id: 'rainbowFestive',
+    name: '缤纷圣诞',
+    code: 'RB-06',
+    barGradient: 'linear-gradient(90deg, #ff3b5c 0%, #ffd166 25%, #06d6a0 52%, #38bdf8 76%, #c084fc 100%)',
+    accent: '#ff6b8b',
+    palette: [
+      [0.25, 2.35, 1.25], // 0: 翠绿松枝
+      [3.95, 0.55, 0.85], // 1: 圣诞正红彩灯
+      [3.85, 2.75, 0.55], // 2: 暖金铃铛
+      [0.45, 2.25, 3.95], // 3: 冰蓝星光
+      [3.25, 1.15, 3.85], // 4: 紫罗兰霓虹
+    ],
+    starColor: [4.8, 3.8, 1.8],
+    ringColor: [3.8, 1.2, 2.4],
+  },
+  {
+    id: 'macaronDream',
+    name: '糖果马卡龙',
+    code: 'MC-07',
+    barGradient: 'linear-gradient(90deg, #ff7eb6 0%, #ffe066 28%, #72efdd 56%, #74c0fc 80%, #d0bfff 100%)',
+    accent: '#72efdd',
+    palette: [
+      [3.55, 1.15, 2.25], // 0: 草莓马卡龙粉
+      [0.85, 3.15, 2.55], // 1: 薄荷绿
+      [3.85, 3.15, 1.15], // 2: 奶油柠檬黄
+      [0.95, 2.45, 3.85], // 3: 晴空蓝
+      [2.65, 1.85, 3.85], // 4: 香芋紫
+    ],
+    starColor: [4.6, 3.9, 2.8],
+    ringColor: [1.8, 3.5, 3.6],
+  },
 ];
 
 export const SHAPES = [
