@@ -745,7 +745,7 @@ export class CarXmasEngine {
    * 高定双层描边 + 垂落流金火星文字礼花（永远正对当前相机屏幕，不随视角转动歪斜）
    */
   spawnTextFirework(text, screenFracX = 0.22, screenFracY = 0.36, scale = 1.05) {
-    const pts = rasterizeTextToPoints(text, 1100);
+    const pts = rasterizeTextToPoints(text, 1700);
     const accentC = this.targetTheme.palette[1];
 
     const rw = Math.max(1, this.canvas.clientWidth || window.innerWidth);
@@ -786,7 +786,7 @@ export class CarXmasEngine {
         tz,
         isEdge: p.isEdge,
         dripDelay: 1.8 + Math.random() * 1.6,
-        size: p.isEdge ? (1.85 + Math.random() * 0.65) : (1.2 + Math.random() * 0.5),
+        size: p.isEdge ? (2.55 + Math.random() * 0.65) : (1.85 + Math.random() * 0.55),
         r: c[0],
         g: c[1],
         b: c[2],
@@ -1087,6 +1087,43 @@ export class CarXmasEngine {
         pushLineSeg(x0, y0, z0, sc[0] * 1.4, sc[1] * 1.3, sc[2], a0, x1, y1, z0, sc[0], sc[1], sc[2], a1);
       }
     }
+
+    // 3) 夜空巡游「飞行天马 / 圣诞小鹿」发光剪影 + 「圣诞帽」彩蛋线框
+    const tSec = wallNowMs / 1000;
+    const horseT = (tSec * 0.085) % 1.0;
+    const hx = -4.2 + horseT * 8.4;
+    const hy = 2.05 + Math.sin(horseT * Math.PI * 2.0) * 0.35;
+    const hz = -0.55;
+    const wingFlap = Math.sin(tSec * 7.5) * 0.22;
+    const hCol = [4.4, 3.6, 1.8];
+    const hSegs = [
+      // 身体与脖颈、头部
+      [-0.38, 0.0, 0.18, 0.05], [0.18, 0.05, 0.34, 0.26], [0.34, 0.26, 0.46, 0.22], [0.46, 0.22, 0.34, 0.16],
+      // 飞跃四蹄
+      [0.14, 0.02, 0.30, -0.18], [-0.32, 0.0, -0.48, -0.16],
+      // 灵动双翼（随时间扇动）
+      [-0.08, 0.06, -0.22, 0.34 + wingFlap], [-0.22, 0.34 + wingFlap, 0.06, 0.22 + wingFlap * 0.6],
+      // 飘逸尾羽
+      [-0.38, 0.0, -0.60, 0.06 + wingFlap * 0.3],
+    ];
+    for (const [x1, y1, x2, y2] of hSegs) {
+      pushLineSeg(hx + x1, hy + y1, hz, hCol[0], hCol[1], hCol[2], 0.92, hx + x2, hy + y2, hz, hCol[0], hCol[1], hCol[2], 0.92);
+    }
+
+    // 圣诞帽发光霓虹线框（悬浮于右上角夜空，微微摇曳）
+    const hatX = 2.15;
+    const hatY = 2.28 + Math.sin(tSec * 1.4) * 0.06;
+    const hatZ = -0.35;
+    const rCol = [4.2, 0.65, 0.85];
+    const wCol = [4.2, 4.2, 4.4];
+    // 红色帽身
+    pushLineSeg(hatX - 0.28, hatY, hatZ, rCol[0], rCol[1], rCol[2], 0.9, hatX + 0.06, hatY + 0.42, hatZ, rCol[0], rCol[1], rCol[2], 0.9);
+    pushLineSeg(hatX + 0.28, hatY, hatZ, rCol[0], rCol[1], rCol[2], 0.9, hatX + 0.06, hatY + 0.42, hatZ, rCol[0], rCol[1], rCol[2], 0.9);
+    pushLineSeg(hatX + 0.06, hatY + 0.42, hatZ, rCol[0], rCol[1], rCol[2], 0.9, hatX + 0.26, hatY + 0.32, hatZ, rCol[0], rCol[1], rCol[2], 0.9);
+    // 白色绒边与毛球
+    pushLineSeg(hatX - 0.31, hatY - 0.02, hatZ, wCol[0], wCol[1], wCol[2], 0.95, hatX + 0.31, hatY - 0.02, hatZ, wCol[0], wCol[1], wCol[2], 0.95);
+    pushLineSeg(hatX - 0.28, hatY + 0.04, hatZ, wCol[0], wCol[1], wCol[2], 0.95, hatX + 0.28, hatY + 0.04, hatZ, wCol[0], wCol[1], wCol[2], 0.95);
+    pushLineSeg(hatX + 0.24, hatY + 0.30, hatZ, wCol[0], wCol[1], wCol[2], 0.95, hatX + 0.31, hatY + 0.33, hatZ, wCol[0], wCol[1], wCol[2], 0.95);
 
     // 3) 更新升空礼花火箭弹
     for (let i = this.rockets.length - 1; i >= 0; i--) {
