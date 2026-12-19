@@ -9,7 +9,7 @@ import {
   buildParticleBuffers,
   buildElsaSnowflakeLaceLines,
   rasterizeTextToPoints,
-} from './presets.js?v=20261219v4';
+} from './presets.js?v=20261219v17';
 import {
   TREE_VERT,
   TREE_FRAG,
@@ -21,7 +21,7 @@ import {
   BLOOM_PREFILTER_FRAG,
   BLOOM_BLUR_FRAG,
   COMPOSITE_FRAG,
-} from './shaders.js?v=20261219v4';
+} from './shaders.js?v=20261219v17';
 
 function compileShader(gl, type, src) {
   const sh = gl.createShader(type);
@@ -742,17 +742,24 @@ export class CarXmasEngine {
   }
 
   /**
-   * 高定双层描边 + 垂落流金火星文字礼花
+   * 高定双层描边 + 垂落流金火星文字礼花（永远正对当前相机屏幕，不随视角转动歪斜）
    */
-  spawnTextFirework(text, centerX = 0.0, centerY = 1.15, scale = 1.25) {
+  spawnTextFirework(text, screenFracX = 0.22, screenFracY = 0.36, scale = 1.05) {
     const pts = rasterizeTextToPoints(text, 3000);
-    const starC = this.targetTheme.starColor;
     const accentC = this.targetTheme.palette[1];
+
+    const rw = Math.max(1, this.canvas.clientWidth || window.innerWidth);
+    const rh = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+    const [centerX, centerY, centerZ] = this.screenToWorld(rw * screenFracX, rh * screenFracY);
+
+    // 提取当前相机右向量与上向量，确保文字永远正对屏幕
+    const rx = this.viewMat[0], ry = this.viewMat[4], rz = this.viewMat[8];
+    const ux = this.viewMat[1], uy = this.viewMat[5], uz = this.viewMat[9];
 
     // 中心过曝冲击闪白
     this._pushPoint({
       kind: 'flash',
-      x: centerX, y: centerY, z: 0.2,
+      x: centerX, y: centerY, z: centerZ,
       vx: 0, vy: 0, vz: 0,
       size: 28.0,
       r: 5.5, g: 4.8, b: 3.6,
@@ -762,16 +769,18 @@ export class CarXmasEngine {
 
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i];
-      const tx = centerX + p.nx * scale;
-      const ty = centerY + p.ny * scale;
-      const tz = (Math.random() - 0.5) * 0.06;
+      const lx = p.nx * scale;
+      const ly = p.ny * scale;
+      const tx = centerX + rx * lx + ux * ly;
+      const ty = centerY + ry * lx + uy * ly;
+      const tz = centerZ + rz * lx + uz * ly + (Math.random() - 0.5) * 0.04;
       const c = p.isEdge ? [4.6, 4.2, 3.3] : [accentC[0] * 1.35, accentC[1] * 1.25, accentC[2] * 1.15];
 
       this._pushPoint({
         kind: 'glyph',
         x: centerX + (Math.random() - 0.5) * 0.22,
         y: centerY + (Math.random() - 0.5) * 0.22,
-        z: 0.1,
+        z: centerZ,
         tx,
         ty,
         tz,
@@ -786,14 +795,13 @@ export class CarXmasEngine {
         life: 3.9 + Math.random() * 0.8,
       });
 
-      // 笔画外沿随机迸射出几束流金垂柳长丝，彻底消除呆板电子屏字幕感！
       if (p.isEdge && i % 28 === 0) {
         const ang = Math.atan2(p.ny, p.nx) + (Math.random() - 0.5) * 0.5;
         const spd = 1.35 + Math.random() * 1.2;
         this._pushStreamer(
           tx, ty, tz,
           Math.cos(ang) * spd, Math.sin(ang) * spd + 0.4, (Math.random() - 0.5) * 0.8,
-          starC,
+          this.targetTheme.starColor,
           1.35 + Math.random() * 0.4,
           2.1,
           1.6,
@@ -824,7 +832,7 @@ export class CarXmasEngine {
           { at: startAtWall + 380,  fn: () => this.launchMortar(12.85, 1.82, -0.15, 'skyBow',      0.98, CODRIVER_CENTER_X) },
           { at: startAtWall + 520,  fn: () => this.launchMortar(3.35,  1.68, -0.2,  'elsaDiamond', 0.98, 0.2) },
           { at: startAtWall + 1180, fn: () => this.launchMortar(leftCx, 1.24, 0.1,  'auroraCrown', 1.05, leftCx) },
-          { at: startAtWall + 1720, fn: () => { this.spawnTextFirework(leftText, leftCx, 1.25, 1.08); this.spawnTextFirework(rightText, rightCx, 1.25, 1.08); } },
+          { at: startAtWall + 1720, fn: () => { this.spawnTextFirework(leftText, 0.22, 0.36, 1.08); this.spawnTextFirework(rightText, 0.78, 0.36, 1.08); } },
           { at: startAtWall + 2580, fn: () => this.launchMortar(-2.65, 2.02, -0.2,  'elsaDiamond', 1.04, 0.0) },
           { at: startAtWall + 2720, fn: () => this.launchMortar(11.95, 2.06, -0.2,  'doubleHeart', 1.02, CODRIVER_CENTER_X) },
         ];
@@ -836,7 +844,7 @@ export class CarXmasEngine {
         }));
         this.showQueue.push(
           { at: startAtWall + 1150, fn: () => this.launchMortar(0.0, 1.22, 0.1, 'elsaDiamond', 1.05) },
-          { at: startAtWall + 1700, fn: () => { this.spawnTextFirework(leftText, leftCx, 1.25, 1.05); this.spawnTextFirework(rightText, rightCx, 1.25, 1.05); } },
+          { at: startAtWall + 1700, fn: () => { this.spawnTextFirework(leftText, 0.22, 0.36, 1.05); this.spawnTextFirework(rightText, 0.78, 0.36, 1.05); } },
           { at: startAtWall + 2550, fn: () => this.launchMortar(-2.8, 1.95, -0.2, 'auroraCrown', 1.02, 0.0) },
           { at: startAtWall + 2650, fn: () => this.launchMortar(2.8,  1.95, -0.2, 'elsaDiamond', 1.02, 0.0) }
         );
@@ -853,7 +861,7 @@ export class CarXmasEngine {
           { at: startAtWall + 420,  fn: () => this.launchMortar(3.25,  1.85, -0.2,  'goldCascade', 0.96, 3.25) },
           { at: startAtWall + 600,  fn: () => this.launchMortar(12.75, 1.82, -0.15, 'doubleHeart', 1.04, 12.75) },
           { at: startAtWall + 1180, fn: () => this.launchMortar(leftCx, 1.24, 0.1,  'skyBow',      1.05, leftCx) },
-          { at: startAtWall + 1740, fn: () => { this.spawnTextFirework(leftText, leftCx, 1.25, 1.08); this.spawnTextFirework(rightText, rightCx, 1.25, 1.08); } },
+          { at: startAtWall + 1740, fn: () => { this.spawnTextFirework(leftText, 0.22, 0.36, 1.08); this.spawnTextFirework(rightText, 0.78, 0.36, 1.08); } },
           { at: startAtWall + 2600, fn: () => this.launchMortar(-1.80, 2.05, -0.2,  'goldCascade', 1.0,  -1.80) },
           { at: startAtWall + 2760, fn: () => this.launchMortar(6.85,  2.05, -0.15, 'doubleHeart', 1.02, 6.85) },
           { at: startAtWall + 2920, fn: () => this.launchMortar(12.25, 2.05, -0.15, 'skyBow',      1.02, 12.25) },
@@ -863,7 +871,7 @@ export class CarXmasEngine {
           { at: startAtWall + 40,   fn: () => this.launchMortar(-3.35, 1.72, -0.15, 'skyBow', 0.98) },
           { at: startAtWall + 320,  fn: () => this.launchMortar(3.35,  1.75, -0.15, 'doubleHeart', 1.0) },
           { at: startAtWall + 1150, fn: () => this.launchMortar(0.0,   1.22, 0.1,   'skyBow', 1.05) },
-          { at: startAtWall + 1720, fn: () => { this.spawnTextFirework(leftText, leftCx, 1.25, 1.05); this.spawnTextFirework(rightText, rightCx, 1.25, 1.05); } },
+          { at: startAtWall + 1720, fn: () => { this.spawnTextFirework(leftText, 0.22, 0.36, 1.05); this.spawnTextFirework(rightText, 0.78, 0.36, 1.05); } },
           { at: startAtWall + 2600, fn: () => this.launchMortar(-2.6,  2.0,  -0.2,  'doubleHeart', 1.02) },
           { at: startAtWall + 2820, fn: () => this.launchMortar(2.6,   2.05, -0.2,  'skyBow', 1.02) },
         ];
@@ -880,7 +888,7 @@ export class CarXmasEngine {
           { at: startAtWall + 460,  fn: () => this.launchMortar(3.25,  1.98, -0.2,  'snowflake',    0.98, 3.25) },
           { at: startAtWall + 680,  fn: () => this.launchMortar(12.75, 1.82, -0.15, 'doubleHeart',  0.98, 12.75) },
           { at: startAtWall + 1180, fn: () => this.launchMortar(leftCx, 1.24, 0.1,  'fireflyBerry', 1.05, leftCx) },
-          { at: startAtWall + 1740, fn: () => { this.spawnTextFirework(leftText, leftCx, 1.25, 1.08); this.spawnTextFirework(rightText, rightCx, 1.25, 1.08); } },
+          { at: startAtWall + 1740, fn: () => { this.spawnTextFirework(leftText, 0.22, 0.36, 1.08); this.spawnTextFirework(rightText, 0.78, 0.36, 1.08); } },
           { at: startAtWall + 2620, fn: () => this.launchMortar(-2.15, 2.04, -0.2,  'snowflake',    1.04, -2.15) },
           { at: startAtWall + 2820, fn: () => this.launchMortar(11.45, 2.04, -0.2,  'fireflyBerry', 1.06, 11.45) },
         ];
@@ -889,7 +897,7 @@ export class CarXmasEngine {
           { at: startAtWall + 40,   fn: () => this.launchMortar(-3.35, 1.72, -0.15, 'snowflake', 1.0) },
           { at: startAtWall + 340,  fn: () => this.launchMortar(3.35,  1.75, -0.15, 'fireflyBerry', 1.02) },
           { at: startAtWall + 1150, fn: () => this.launchMortar(0.0,   1.22, 0.1,   'fireflyBerry', 1.05) },
-          { at: startAtWall + 1720, fn: () => { this.spawnTextFirework(leftText, leftCx, 1.25, 1.05); this.spawnTextFirework(rightText, rightCx, 1.25, 1.05); } },
+          { at: startAtWall + 1720, fn: () => { this.spawnTextFirework(leftText, 0.22, 0.36, 1.05); this.spawnTextFirework(rightText, 0.78, 0.36, 1.05); } },
           { at: startAtWall + 2600, fn: () => this.launchMortar(-2.65, 2.0, -0.2,   'fireflyBerry', 1.02) },
           { at: startAtWall + 2820, fn: () => this.launchMortar(2.65,  2.0, -0.2,   'snowflake', 1.04) },
         ];
