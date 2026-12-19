@@ -166,8 +166,8 @@ function main() {
     const guideText = $('touch-guide-text');
     if (guideText) {
       guideText.textContent = isWide
-        ? `👆 点左屏放主驾礼花 · 点右屏放副驾礼花 · 双击夜空切换全屏`
-        : `👆 轻点夜空发射「${meta.short}」礼花 · 双击夜空切换全屏 · 左右拖拽环视`;
+        ? `👆 轻点夜空连发专属礼花 · 左右拖拽可 360° 环视`
+        : `👆 轻点夜空连发「${meta.short}」礼花 · 左右拖拽可 360° 环视`;
     }
   }
 
@@ -541,10 +541,9 @@ function main() {
     triggerLocalAndRemoteFirework(true);
   });
 
-  // 画布拖拽运镜 + 轻点发射礼花弹 + 双击空白夜空切换全屏（与车机双屏竞品手势一致）
+  // 画布拖拽运镜 + 轻点/连点夜空连发礼花弹（已移除双击切换全屏，避免连点放烟花误退出全屏）
   let dragging = false;
   let downX = 0, downY = 0, lastX = 0, lastY = 0, movedDist = 0;
-  let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
     dragging = true;
@@ -569,16 +568,6 @@ function main() {
     if (!dragging) return;
     dragging = false;
     if (movedDist < 10 && Math.hypot(e.clientX - downX, e.clientY - downY) < 10) {
-      const nowTap = performance.now();
-      if (nowTap - lastTapTime < 310 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 36) {
-        lastTapTime = 0;
-        toggleFullscreen();
-        return;
-      }
-      lastTapTime = nowTap;
-      lastTapX = e.clientX;
-      lastTapY = e.clientY;
-
       const [wx, wy, wz] = engine.screenToWorld(e.clientX, e.clientY);
       const pick = engine.spawnBurst(wx, wy, wz);
       sync.broadcast('burst', { x: wx, y: wy, z: wz, pick });
