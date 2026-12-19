@@ -21,6 +21,7 @@ uniform float u_dpr;
 uniform float u_viewportH;
 uniform float u_audioPulse;
 uniform float u_showRightExt;
+uniform vec3 u_treeOffset;
 
 // 四大场景专属物理修正权重 (0..1)
 uniform float u_forestMode; // 童话雪林：斜风雪 + 森林微风轻拂
@@ -119,6 +120,9 @@ void main() {
   nebPos.xz = rot2(u_spinAngle * 0.45) * nebPos.xz;
   float sc = smoothstep(0.0, 1.0, u_scatter);
   vec3 pos = mix(treePos, nebPos, (kind > 1.5 && kind < 2.5) ? sc * 0.3 : sc);
+  if (kind < 1.5 || (kind > 2.5 && kind < 3.5)) {
+    pos += u_treeOffset;
+  }
 
   // 开场螺旋生长
   float heightNorm = clamp((pos.y + 1.95) / 4.65, 0.0, 1.0);

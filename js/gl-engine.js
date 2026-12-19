@@ -90,8 +90,8 @@ function lookAt(out, eye, center, up) {
   return out;
 }
 
-const DUAL_SEAM_X = 4.52;     // 16:9 双联屏物理中缝世界坐标（主驾屏 [-5.22, +4.52]，副驾屏 [+4.52, +14.26]）
-const CODRIVER_CENTER_X = 9.35; // 副驾右屏正中央世界坐标
+const DUAL_SEAM_X = 4.80;     // 16:9 双联屏物理中缝世界坐标（主驾中心 0.0，副驾中心 9.6）
+const CODRIVER_CENTER_X = 9.60; // 副驾右屏正中央世界坐标
 
 function mulMat4(out, a, b) {
   for (let col = 0; col < 4; col++) {
@@ -1249,6 +1249,7 @@ export class CarXmasEngine {
     gl.uniform1f(u('u_viewportH'), this.sceneFbo.h);
     gl.uniform1f(u('u_audioPulse'), audioPulse);
     gl.uniform1f(u('u_showRightExt'), isPanoramic ? 1.0 : 0.0);
+    gl.uniform3f(u('u_treeOffset'), 0.0, 0.0, 0.0);
     gl.uniform1f(u('u_forestMode'), forestMode);
     gl.uniform1f(u('u_auroraMode'), auroraMode);
     gl.uniform1f(u('u_bowMode'), bowMode);
@@ -1263,6 +1264,12 @@ export class CarXmasEngine {
 
     const drawCount = isPanoramic ? this.totalParticles : 52000;
     gl.drawArrays(gl.POINTS, 0, Math.floor(drawCount * this.quality.activeRatio));
+
+    // 双屏模式下：在副驾屏幕正中央 (x = 9.6) 同步渲染同款奇境主树，确保副驾也能看见完整居中的圣诞树
+    if (isPanoramic) {
+      gl.uniform3f(u('u_treeOffset'), CODRIVER_CENTER_X, 0.0, 0.0);
+      gl.drawArrays(gl.POINTS, 0, Math.floor(40000 * this.quality.activeRatio));
+    }
 
     // 1B) 渲染电影级流光礼花长拖尾 & 全息几何线框 (gl.LINES)
     if (this.activeLineVerts > 0) {

@@ -267,7 +267,7 @@ function main() {
   applyThemeUI(cfg.theme);
   refreshShapeTiles();
   applyTextConfigToDOM();
-  if (['single', 'left', 'right', 'mirror', 'preview'].includes(initialRole)) {
+  if (['single', 'left', 'right', 'preview'].includes(initialRole)) {
     applyViewMode(initialRole);
   }
 
